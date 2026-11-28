@@ -145,6 +145,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
     if (newName != null && mounted) {
       setState(() => _nameOverride = newName);
+      context.read<AuthProvider>().refreshUser();
       _snack('Perfil actualizado');
     }
   }
