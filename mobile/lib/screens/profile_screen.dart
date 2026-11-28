@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../data/auth_service.dart' show ApiException;
 import '../data/contacts_service.dart';
+import '../data/profile_service.dart';
 import '../providers/auth_provider.dart';
 
 // Paleta de Perfil (tomada del diseño en Figma)
@@ -24,7 +25,10 @@ class _Pf {
   static const sandText = Color(0xFF231A06);
   static const iconBg = Color(0xFFCFE9D4);
   static const terracotta = Color(0xFFC87355);
+  static const line = Color(0xFFE4D8C7);
 }
+
+const _maxContacts = 5;
 
 TextStyle _hd(double size,
         {FontWeight w = FontWeight.w600, Color c = _Pf.ink, double? ls, double? h}) =>
@@ -44,6 +48,26 @@ String _initials(String name) {
   return (parts.first[0] + parts[1][0]).toUpperCase();
 }
 
+InputDecoration _dec(String label, {String? hint}) {
+  OutlineInputBorder b(Color c, [double w = 1]) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: c, width: w),
+      );
+  return InputDecoration(
+    labelText: label,
+    hintText: hint,
+    labelStyle: _tx(13),
+    hintStyle: _tx(13, c: _Pf.body.withValues(alpha: 0.5)),
+    filled: true,
+    fillColor: Colors.white,
+    counterText: '',
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+    border: b(_Pf.line),
+    enabledBorder: b(_Pf.line),
+    focusedBorder: b(_Pf.forest, 1.4),
+  );
+}
+
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -53,14 +77,14 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   late Future<List<TrustedContact>> _contacts = ContactsService().list();
+  String? _nameOverride; // nombre recién guardado
 
   void _reloadContacts() {
     setState(() => _contacts = ContactsService().list());
   }
 
-  void _soon() {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Próximamente')));
+  void _snack(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   Future<void> _call(String phone) async {
@@ -103,15 +127,89 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
     if (ok != true) return;
-    // Volvemos al inicio de la pila; el cambio a login lo hace el AuthProvider
     nav.popUntil((r) => r.isFirst);
     auth.logout();
   }
 
+  // ---------------- Acciones de perfil y contactos ----------------
+
+  Future<void> _editProfile(String name, String email) async {
+    final newName = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _Pf.bg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _EditProfileSheet(initialName: name, email: email),
+    );
+    if (newName != null && mounted) {
+      setState(() => _nameOverride = newName);
+      _snack('Perfil actualizado');
+    }
+  }
+
+  Future<void> _openContactForm({TrustedContact? contact}) async {
+    final list = await showModalBottomSheet<List<TrustedContact>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _Pf.bg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _ContactSheet(contact: contact),
+    );
+    if (list != null && mounted) {
+      setState(() => _contacts = Future.value(list));
+      _snack(contact == null ? 'Contacto añadido' : 'Contacto actualizado');
+    }
+  }
+
+  Future<void> _deleteContact(TrustedContact c, int total) async {
+    // Regla obligatoria: siempre debe quedar al menos un contacto
+    if (total <= 1) {
+      _snack('Debes conservar al menos un contacto de confianza');
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _Pf.bg,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text('¿Eliminar a ${c.name}?', style: _hd(18)),
+        content: Text('Ya no podrás avisarle desde Ayuda.', style: _tx(14, h: 1.5)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('Cancelar', style: _tx(14, w: FontWeight.w600)),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: _Pf.terracotta),
+            child: Text('Eliminar',
+                style: _tx(14, w: FontWeight.w700, c: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted ) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final list = await ContactsService().remove(c.id);
+      if (!mounted) return;
+      setState(() => _contacts = Future.value(list));
+      messenger.showSnackBar(const SnackBar(content: Text('Contacto eliminado')));
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  // ---------------- Pantalla ----------------
+
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().user;
-    final name = (user?.displayName ?? '').trim();
+    final name = (_nameOverride ?? user?.displayName ?? '').trim();
     final email = user?.email ?? '';
 
     return Scaffold(
@@ -182,10 +280,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name.isEmpty ? 'Tu cuenta' : name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: _hd(18, h: 1.45)),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(name.isEmpty ? 'Tu cuenta' : name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _hd(18, h: 1.45)),
+                    ),
+                    const SizedBox(width: 8),
+                    Material(
+                      color: _Pf.cream,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => _editProfile(name, email),
+                        child: const SizedBox(
+                          width: 32,
+                          height: 32,
+                          child: Icon(Icons.edit_outlined,
+                              size: 14, color: _Pf.forest),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
                 Text(email,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -240,7 +359,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 4),
           Text(
             'Las personas a las que puedes avisar desde Ayuda cuando necesites '
-            'hablar con alguien. Tú decides cuándo.',
+            'hablar con alguien. Siempre debes tener al menos una.',
             style: _tx(13, h: 1.6),
           ),
           const SizedBox(height: 16),
@@ -274,103 +393,157 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 );
               }
               final list = snap.data ?? [];
-              if (list.isEmpty) {
-                return Text('Aún no tienes contactos de confianza guardados.',
-                    style: _tx(13));
-              }
+              final full = list.length >= _maxContacts;
               return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (list.isEmpty)
+                    Text('Aún no tienes contactos de confianza guardados.',
+                        style: _tx(13)),
                   for (var i = 0; i < list.length; i++) ...[
                     if (i > 0) const SizedBox(height: 12),
-                    _contactTile(list[i], i),
+                    _contactTile(list[i], i, list.length),
                   ],
+                  const SizedBox(height: 16),
+                  Material(
+                    color: _Pf.cream,
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: full
+                          ? () => _snack(
+                              'Puedes tener hasta $_maxContacts contactos de confianza')
+                          : () => _openContactForm(),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 14),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.add_circle_outline,
+                                size: 17,
+                                color: full ? _Pf.body : _Pf.forest),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                full
+                                    ? 'Llegaste al máximo de $_maxContacts contactos'
+                                    : 'Añadir contacto de confianza',
+                                textAlign: TextAlign.center,
+                                style: _tx(14,
+                                    w: FontWeight.w600,
+                                    c: full ? _Pf.body : _Pf.forest),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               );
             },
-          ),
-          const SizedBox(height: 16),
-          Material(
-            color: _Pf.cream,
-            borderRadius: BorderRadius.circular(16),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: _soon,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.add_circle_outline,
-                        size: 17, color: _Pf.forest),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text('Añadir contacto de confianza',
-                          textAlign: TextAlign.center,
-                          style: _tx(14, w: FontWeight.w600, c: _Pf.forest)),
-                    ),
-                  ],
-                ),
-              ),
-            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _contactTile(TrustedContact c, int i) {
+  Widget _contactTile(TrustedContact c, int i, int total) {
     final alt = i.isOdd;
+    final onlyOne = total <= 1;
+
+    Widget action(IconData icon, String label, VoidCallback onTap, {Color? color}) {
+      final col = color ?? _Pf.forest;
+      return InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: col),
+              const SizedBox(width: 5),
+              Text(label, style: _tx(12, w: FontWeight.w600, c: col)),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(14, 14, 8, 8),
       decoration: BoxDecoration(
         color: _Pf.contactBg,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: alt ? _Pf.sand : _Pf.mintChip,
-              shape: BoxShape.circle,
-            ),
-            child: Text(_initials(c.name),
-                style: _tx(15,
-                    w: FontWeight.w600, c: alt ? _Pf.sandText : _Pf.chipText)),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: Row(
               children: [
-                Text(c.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: _tx(15, w: FontWeight.w600, c: _Pf.ink, h: 1.35)),
-                const SizedBox(height: 2),
-                if (c.relation.isNotEmpty)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: _Pf.tagBg,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(c.relation,
-                        style: _tx(11,
-                            w: FontWeight.w500, c: _Pf.tagText, ls: 0.22, h: 1.45)),
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: alt ? _Pf.sand : _Pf.mintChip,
+                    shape: BoxShape.circle,
                   ),
-                const SizedBox(height: 2),
-                Text(c.phone, style: _tx(13, ls: 0.3, h: 1.5)),
+                  child: Text(_initials(c.name),
+                      style: _tx(15,
+                          w: FontWeight.w600,
+                          c: alt ? _Pf.sandText : _Pf.chipText)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(c.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _tx(15, w: FontWeight.w600, c: _Pf.ink, h: 1.35)),
+                      const SizedBox(height: 2),
+                      if (c.relation.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: _Pf.tagBg,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(c.relation,
+                              style: _tx(11,
+                                  w: FontWeight.w500,
+                                  c: _Pf.tagText,
+                                  ls: 0.22,
+                                  h: 1.45)),
+                        ),
+                      const SizedBox(height: 2),
+                      Text(c.phone, style: _tx(13, ls: 0.3, h: 1.5)),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
-          IconButton(
-            tooltip: 'Llamar',
-            onPressed: () => _call(c.phone),
-            icon: const Icon(Icons.call_outlined, size: 19, color: _Pf.forest),
+          const SizedBox(height: 4),
+          Wrap(
+            alignment: WrapAlignment.end,
+            children: [
+              action(Icons.call_outlined, 'Llamar', () => _call(c.phone)),
+              action(Icons.edit_outlined, 'Editar',
+                  () => _openContactForm(contact: c)),
+              action(Icons.delete_outline, 'Eliminar',
+                  () => _deleteContact(c, total),
+                  color: onlyOne
+                      ? _Pf.body.withValues(alpha: 0.45)
+                      : _Pf.terracotta),
+            ],
           ),
         ],
       ),
@@ -457,8 +630,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // ---------------- Cerrar sesión ----------------
-
   Widget _logoutButton() {
     return Material(
       color: _Pf.cream,
@@ -475,6 +646,261 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(width: 8),
               Text('Cerrar sesión',
                   style: _tx(15, w: FontWeight.w600, c: _Pf.forest)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------- Ventana: editar perfil ----------------
+
+class _EditProfileSheet extends StatefulWidget {
+  const _EditProfileSheet({required this.initialName, required this.email});
+
+  final String initialName;
+  final String email;
+
+  @override
+  State<_EditProfileSheet> createState() => _EditProfileSheetState();
+}
+
+class _EditProfileSheetState extends State<_EditProfileSheet> {
+  late final _name = TextEditingController(text: widget.initialName);
+  String? _error;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final name = _name.text.trim();
+    if (name.length < 2) {
+      setState(() => _error = 'Escribe tu nombre (mínimo 2 letras)');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final saved = await ProfileService().updateDisplayName(name);
+      if (!mounted) return;
+      Navigator.of(context).pop(saved);
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = e.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Editar perfil', style: _hd(18)),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _name,
+                maxLength: 60,
+                textCapitalization: TextCapitalization.words,
+                style: _tx(14, c: _Pf.ink),
+                decoration: _dec('Nombre'),
+              ),
+              const SizedBox(height: 12),
+              Text('Correo: ${widget.email}', style: _tx(12.5)),
+              Text('Por ahora el correo no se puede cambiar.',
+                  style: _tx(11.5, c: _Pf.body.withValues(alpha: 0.7))),
+              if (_error != null) ...[
+                const SizedBox(height: 10),
+                Text(_error!, style: _tx(12.5, c: _Pf.terracotta)),
+              ],
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: _saving ? null : _save,
+                style: FilledButton.styleFrom(
+                  backgroundColor: _Pf.forest,
+                  minimumSize: const Size.fromHeight(50),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                ),
+                child: _saving
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                    : Text('Guardar',
+                        style: _tx(15, w: FontWeight.w700, c: Colors.white)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------- Ventana: añadir / editar contacto ----------------
+
+class _ContactSheet extends StatefulWidget {
+  const _ContactSheet({this.contact});
+
+  final TrustedContact? contact; // null = añadir
+
+  @override
+  State<_ContactSheet> createState() => _ContactSheetState();
+}
+
+class _ContactSheetState extends State<_ContactSheet> {
+  late final _name = TextEditingController(text: widget.contact?.name ?? '');
+  late final _phone = TextEditingController(text: widget.contact?.phone ?? '');
+  late final _relation = TextEditingController(text: widget.contact?.relation ?? '');
+  String? _error;
+  bool _saving = false;
+
+  static const _suggestions = ['Mamá', 'Papá', 'Pareja', 'Amistad', 'Hermano/a', 'Terapeuta'];
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    _relation.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final name = _name.text.trim();
+    final phone = _phone.text.trim();
+    final relation = _relation.text.trim();
+
+    String? err;
+    if (name.length < 2) {
+      err = 'Escribe el nombre del contacto';
+    } else if (!RegExp(r'^\+?[\d\s\-()]{7,20}$').hasMatch(phone) ||
+        phone.replaceAll(RegExp(r'\D'), '').length < 7) {
+      err = 'Escribe un teléfono válido (números, espacios, + o guiones)';
+    } else if (relation.length < 2) {
+      err = 'Indica quién es para ti (por ejemplo: Mamá, Amiga)';
+    }
+    if (err != null) {
+      setState(() => _error = err);
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final svc = ContactsService();
+      final list = widget.contact == null
+          ? await svc.add(name: name, phone: phone, relation: relation)
+          : await svc.update(widget.contact!.id,
+              name: name, phone: phone, relation: relation);
+      if (!mounted) return;
+      Navigator.of(context).pop(list);
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = e.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final editing = widget.contact != null;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(editing ? 'Editar contacto' : 'Nuevo contacto de confianza',
+                  style: _hd(18)),
+              const SizedBox(height: 4),
+              Text('Es alguien a quien puedes avisar desde Ayuda cuando lo necesites.',
+                  style: _tx(12.5, h: 1.5)),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _name,
+                maxLength: 60,
+                textCapitalization: TextCapitalization.words,
+                style: _tx(14, c: _Pf.ink),
+                decoration: _dec('Nombre'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _phone,
+                maxLength: 20,
+                keyboardType: TextInputType.phone,
+                style: _tx(14, c: _Pf.ink),
+                decoration: _dec('Teléfono', hint: '+52 55 1234 5678'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _relation,
+                maxLength: 30,
+                textCapitalization: TextCapitalization.sentences,
+                style: _tx(14, c: _Pf.ink),
+                decoration: _dec('¿Quién es para ti?', hint: 'Mamá, Amiga, Terapeuta…'),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final s in _suggestions)
+                    ActionChip(
+                      label: Text(s, style: _tx(12, c: _Pf.forest)),
+                      backgroundColor: _Pf.cream,
+                      side: const BorderSide(color: _Pf.line),
+                      onPressed: () => setState(() => _relation.text = s),
+                    ),
+                ],
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 10),
+                Text(_error!, style: _tx(12.5, c: _Pf.terracotta)),
+              ],
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: _saving ? null : _save,
+                style: FilledButton.styleFrom(
+                  backgroundColor: _Pf.forest,
+                  minimumSize: const Size.fromHeight(50),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                ),
+                child: _saving
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                    : Text(editing ? 'Guardar cambios' : 'Añadir contacto',
+                        style: _tx(15, w: FontWeight.w700, c: Colors.white)),
+              ),
             ],
           ),
         ),
