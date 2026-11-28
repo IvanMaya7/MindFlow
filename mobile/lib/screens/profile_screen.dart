@@ -192,7 +192,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ],
       ),
     );
-    if (ok != true || !mounted ) return;
+    if (ok != true || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     try {
       final list = await ContactsService().remove(c.id);

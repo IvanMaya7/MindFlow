@@ -13,7 +13,7 @@ const contactSchema = z.object({
 
 // El id puede ser numérico o texto según tu schema; esto cubre ambos casos
 const parseId = (raw) => (/^\d+$/.test(raw) ? Number(raw) : raw);
-const getUserId = (req) => req.user.id; // ← igual que en report.controller.js
+const getUserId = (req) => req.userId; 
 
 async function list(req, res, next) {
   try {
