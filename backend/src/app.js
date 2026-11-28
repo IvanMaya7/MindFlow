@@ -28,7 +28,7 @@ app.use("/api/journal", journalRoutes);
 app.use("/api/reports", reportRoutes);
 app.get("/r/:token", reportController.publicView);
 app.use("/api/contacts", contactsRoutes);
-app.use('api/profile', profileRoutes)
+app.use('api/profile', profileRoutes);
 
 app.use(errorHandler);
 
