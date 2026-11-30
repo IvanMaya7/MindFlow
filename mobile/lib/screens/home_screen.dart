@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -5,11 +6,13 @@ import '../providers/auth_provider.dart';
 import '../data/auth_service.dart' show ApiException;
 import '../data/journal_service.dart';
 import '../data/journal_entry.dart';
+import '../data/analysis_service.dart';
 import 'diary_screen.dart';
 import 'progress_screen.dart';
 import 'resources_screen.dart';
 import 'help_screen.dart';
 import 'profile_screen.dart';
+
 
 // Paleta de la pantalla de inicio (tomada del diseño en Figma)
 class _C {
@@ -56,6 +59,8 @@ class _HomeScreenState extends State<HomeScreen> {
   JournalStats _stats = JournalStats([]);
   bool _loadingStats = true;
 
+    WeekAnalysis? _analysis;
+
   @override
   void initState() {
     super.initState();
@@ -66,10 +71,20 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final entries = await _journal.listEntries();
       if (mounted) setState(() => _stats = JournalStats(entries));
+      unawaited(_loadAnalysis()); // sin bloquear: el Inicio ya se ve con los datos
     } on ApiException {
       // Si falla, el Inicio se queda con lo que tenía; no es motivo para un error en pantalla.
     } finally {
       if (mounted) setState(() => _loadingStats = false);
+    }
+  }
+
+  Future<void> _loadAnalysis() async {
+    try {
+      final a = await AnalysisService().week();
+      if (mounted) setState(() => _analysis = a);
+    } on ApiException {
+      // Sin análisis de IA, el Inicio usa la observación por reglas de siempre.
     }
   }
 
@@ -246,6 +261,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 16),
                   _insight(),
                   const SizedBox(height: 16),
+                  if (_analysis?.needsSupport ?? false) ...[
+                    _support(),
+                    const SizedBox(height: 16),
+                  ],
                   _route(),
                   const SizedBox(height: 16),
                   _pause(),
@@ -756,7 +775,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       const Icon(Icons.insights, size: 11, color: Colors.white),
                       const SizedBox(width: 4),
-                      Text('Observación de tu semana',
+                          Text(_analysis?.summary != null
+                          ? 'Análisis con IA'
+                          : 'Observación de tu semana',
                           style: _body(11,
                               w: FontWeight.w700, c: Colors.white, ls: 0.275)),
                     ],
@@ -769,7 +790,8 @@ class _HomeScreenState extends State<HomeScreen> {
           Text(
             _loadingStats
                 ? 'Cargando tus registros…'
-                : (_stats.insight ??
+                  : (_analysis?.summary ??
+                    _stats.insight ??
                     'Aún no tienes registros. Toca una emoción arriba para empezar.'),
             style: _body(13.5, w: FontWeight.w600, c: _C.ink, h: 1.62),
           ),
@@ -820,6 +842,46 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _support() {
+    const terracotta = Color(0xFFC87355);
+    return _Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.favorite_border, size: 16, color: terracotta),
+              const SizedBox(width: 8),
+              Text('Estoy aquí contigo', style: _head(15, w: FontWeight.w700)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Estos días parecen haber sido pesados. No tienes que pasarlos solo: '
+            'puedes hablar con alguien ahora mismo.',
+            style: _body(13, c: _C.body, h: 1.55),
+          ),
+          const SizedBox(height: 12),
+          Material(
+            color: _C.forest,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: _openHelp,
+              child: SizedBox(
+                height: 46,
+                child: Center(
+                  child: Text('Ver opciones de ayuda',
+                      style: _body(14, w: FontWeight.w700, c: Colors.white)),
+                ),
+              ),
             ),
           ),
         ],
