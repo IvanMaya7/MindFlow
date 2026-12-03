@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/formatters.dart';
-import '../data/odphp_service.dart';
-import '../data/resource.dart';
-import '../data/resource_service.dart';
-import '../providers/auth_provider.dart';
-import 'diary_screen.dart';
-import 'resource_detail_screen.dart';
 import '../data/auth_service.dart' show ApiException;
 import '../data/journal_entry.dart';
 import '../data/journal_service.dart';
+import '../data/odphp_service.dart';
+import '../data/recommendation_engine.dart';
+import '../data/resource.dart';
+import '../data/resource_service.dart';
+import 'diary_screen.dart';
+import 'profile_screen.dart';
+import 'resource_detail_screen.dart';
 
 // Paleta y tipografía tomadas de la pantalla de Inicio / Diario.
 class _R {
@@ -74,9 +74,11 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
   List<Resource> _resources = const [];
   List<Resource> _clinicalArticles = const [];
   Set<String> _saved = <String>{};
+  JournalEntry? _latestEntry;
   bool _loading = true;
   bool _clinicalLoading = true;
   bool _clinicalFromApi = false;
+  bool _journalLoaded = false;
   String _query = '';
   String _category = 'Todos';
 
@@ -97,6 +99,8 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     final resourcesFuture = _service.fetchResources();
     final savedFuture = _service.loadSavedIds();
     final clinicalFuture = _odphp.fetchMentalHealthArticles();
+    final journalFuture = _loadLatestEntry();
+
     final resources = await resourcesFuture;
     final saved = await savedFuture;
     if (!mounted) return;
@@ -116,32 +120,39 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
       }
       _clinicalLoading = false;
     });
+
+    final latestEntry = await journalFuture;
+    if (!mounted) return;
+    setState(() {
+      _latestEntry = latestEntry;
+      _journalLoaded = true;
+    });
+  }
+
+  Future<JournalEntry?> _loadLatestEntry() async {
+    try {
+      final entries = await JournalService()
+          .listEntries(limit: 1)
+          .timeout(const Duration(seconds: 4));
+      return entries.isEmpty ? null : entries.first;
+    } catch (e) {
+      debugPrint('RECURSOS -> no se pudo cargar el último registro: $e');
+      return null;
+    }
   }
 
   // ---------------- Derivados del catálogo ----------------
 
   Resource? get _recommended {
-    for (final r in _resources) {
-      if (r.featured && !r.isArticle) return r;
-    }
-    for (final kind in [
-      ResourceKind.guide,
-      ResourceKind.exercise,
-      ResourceKind.audio,
-    ]) {
-      for (final r in _resources) {
-        if (r.kind == kind) return r;
-      }
-    }
-    return _resources.isEmpty ? null : _resources.first;
+    if (!_journalLoaded) return null;
+    return RecommendationEngine.recommend(
+      entry: _latestEntry,
+      articles: _articles,
+    );
   }
 
-  List<Resource> get _tools => _resources
-      .where(
-        (r) => r.kind == ResourceKind.exercise || r.kind == ResourceKind.audio,
-      )
-      .take(3)
-      .toList();
+  List<Resource> get _tools =>
+      _resources.where((r) => r.kind == ResourceKind.exercise).take(3).toList();
 
   List<Resource> get _articles {
     if (_clinicalArticles.isNotEmpty) return _clinicalArticles;
@@ -336,41 +347,8 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
   }
 
   void _openProfile() {
-    final user = context.read<AuthProvider>().user;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: _R.bg,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(user?.displayName ?? '', style: _head(18)),
-              const SizedBox(height: 2),
-              Text(user?.email ?? '', style: _body(13)),
-              const SizedBox(height: 12),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.logout, color: _R.forest),
-                title: Text(
-                  'Cerrar sesión',
-                  style: _body(14, w: FontWeight.w600, c: _R.forest),
-                ),
-                onTap: () {
-                  Navigator.of(sheetCtx).pop();
-                  context.read<AuthProvider>().logout();
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const ProfileScreen()));
   }
 
   void _showSaved() {
@@ -753,14 +731,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
   }
 
   Widget _recommendedCard(Resource r) {
-    final focus = r.tags.any((t) => t.contains('somatic'))
-        ? 'Enfoque Somático'
-        : r.tags.any((t) => t.contains('respira'))
-        ? 'Respiración consciente'
-        : 'Práctica guiada';
-    final hasAudio =
-        r.audioUrl != null || r.tags.any((t) => t.contains('audio'));
-
+    final entry = _latestEntry;
     return _Card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -775,12 +746,24 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Recomendación de hoy • Basado en tus registros de estrés',
+                  entry != null
+                      ? 'Recomendación de hoy • Basado en tu último registro'
+                      : 'Recomendación de hoy • Lectura para ti',
                   style: _body(11.5, w: FontWeight.w600, c: _R.ink, h: 1.45),
                 ),
               ),
             ],
           ),
+          if (entry != null) ...[
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.only(left: 26),
+              child: Text(
+                'Según tu último registro: ${_entrySummary(entry)}',
+                style: _body(10.5, c: _R.muted2, h: 1.45),
+              ),
+            ),
+          ],
           const SizedBox(height: 13),
           Text(r.title, style: _head(21, ls: -0.4, h: 1.3)),
           const SizedBox(height: 8),
@@ -803,19 +786,79 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
             spacing: 20,
             runSpacing: 8,
             children: [
-              _meta(Icons.accessibility_new, focus),
-              if (hasAudio) _meta(Icons.headphones, 'Audio guiado'),
+              _meta(Icons.local_offer_outlined, r.category),
+              if (r.lastUpdated != null)
+                _meta(
+                  Icons.update,
+                  'Actualizado ${formatShortDateEs(r.lastUpdated!)}',
+                ),
             ],
           ),
           const SizedBox(height: 18),
           _primaryButton(
-            'Iniciar Guía Interactiva',
+            'Leer artículo',
             icon: Icons.arrow_forward,
             onTap: () => _openDetail(r),
           ),
         ],
       ),
     );
+  }
+
+  String _entrySummary(JournalEntry entry) {
+    final parts = <String>[_emotionLabel(entry.primaryEmotion)];
+    if (entry.stressLevel != null) {
+      parts.add('Estrés ${entry.stressLevel}/10');
+    }
+    if (entry.sleepHours != null) {
+      parts.add('Sueño ${entry.sleepHours} h');
+    }
+    if (entry.energyLevel != null) {
+      parts.add('Energía ${entry.energyLevel}/10');
+    }
+    if (entry.tags.isNotEmpty) {
+      parts.addAll(entry.tags.take(2).map(_tagLabel));
+    }
+    return parts.join(' • ');
+  }
+
+  String _tagLabel(String key) {
+    const labels = {
+      'trabajo': 'Trabajo',
+      'familia': 'Familia',
+      'descanso': 'Descanso',
+      'salud': 'Salud',
+      'vinculos': 'Vínculos',
+      'clima': 'Clima',
+      'alimentacion': 'Alimentación',
+      'estudios': 'Estudios',
+    };
+    final label = labels[key];
+    if (label != null) return '#$label';
+    final text = key.trim();
+    if (text.isEmpty) return '#Otro';
+    return '#${text[0].toUpperCase()}${text.substring(1)}';
+  }
+
+  String _emotionLabel(String key) {
+    switch (key) {
+      case 'calma':
+        return 'En calma';
+      case 'esperanzado':
+        return 'Esperanzado';
+      case 'cansado':
+        return 'Cansado';
+      case 'ansioso':
+        return 'Ansioso';
+      case 'triste':
+        return 'Triste / Sensible';
+      case 'agradecido':
+        return 'Agradecido';
+      default:
+        final text = key.trim();
+        if (text.isEmpty) return 'Sin emoción';
+        return text[0].toUpperCase() + text.substring(1);
+    }
   }
 
   Widget _heroImage(Resource r) {

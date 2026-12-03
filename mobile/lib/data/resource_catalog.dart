@@ -21,8 +21,7 @@ class ResourceCatalog {
       kind: ResourceKind.guide,
       featured: true,
       clinical: true,
-      imageUrl:
-          'https://images.pexels.com/photos/6633496/pexels-photo-6633496.jpeg?auto=compress&cs=tinysrgb&w=1200',
+      imageUrl: 'https://images.pexels.com/photos/6633496/pexels-photo-6633496.jpeg?auto=compress&cs=tinysrgb&w=1200',
       imageCaption: 'Neurobiología Aplicada',
       tags: ['enfoque somatico', 'audio', 'estrés', 'respiración'],
       content:
@@ -63,27 +62,9 @@ class ResourceCatalog {
           'el tiempo y mantén el ritmo cómodo.',
     ),
     Resource(
-      id: 'escaneo-corporal',
-      title: 'Escaneo Corporal',
-      description:
-          'Recorrido guiado por el cuerpo para soltar la tensión acumulada y '
-          'preparar el descanso.',
-      category: 'Sueño & Descanso',
-      readMinutes: 8,
-      kind: ResourceKind.audio,
-      clinical: true,
-      tags: ['sonido relajante', 'descanso', 'audio'],
-      content:
-          'Acuéstate boca arriba con las palmas hacia arriba y cierra los ojos.\n\n'
-          'Lleva la atención a los pies. Observa el contacto con la superficie y '
-          'permite que los músculos se aflojen. Sube lentamente por pantorrillas, '
-          'muslos, cadera, abdomen, pecho, brazos, cuello y rostro.\n\n'
-          'Si aparece un pensamiento, nómbralo y vuelve al punto del cuerpo donde '
-          'estabas. Al terminar, quédate unos segundos en silencio antes de moverte.',
-    ),
-    Resource(
       id: 'desencadenantes-emocionales',
-      title: 'Comprendiendo los desencadenantes emocionales: el mapa de tu estrés',
+      title:
+          'Comprendiendo los desencadenantes emocionales: el mapa de tu estrés',
       description:
           'Identificar qué situaciones activan tu alarma emocional es el primer paso '
           'para responder con más margen y menos automático.',
@@ -92,8 +73,7 @@ class ResourceCatalog {
       kind: ResourceKind.article,
       clinical: true,
       author: 'Dra. Elena Ramos',
-      imageUrl:
-          'https://images.pexels.com/photos/5357086/pexels-photo-5357086.jpeg?auto=compress&cs=tinysrgb&w=900',
+      imageUrl: 'https://images.pexels.com/photos/5357086/pexels-photo-5357086.jpeg?auto=compress&cs=tinysrgb&w=900',
       tags: ['ansiedad', 'estrés', 'autoconocimiento'],
       content:
           'Un desencadenante no es la causa de tu emoción, sino la señal que activa '
@@ -121,8 +101,7 @@ class ResourceCatalog {
       kind: ResourceKind.article,
       clinical: true,
       author: 'Psic. Mariana Valdés',
-      imageUrl:
-          'https://images.unsplash.com/photo-1616627561950-9f746e330187?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1616627561950-9f746e330187?auto=format&fit=crop&w=900&q=80',
       tags: ['sueño', 'descanso', 'resiliencia'],
       content:
           'Durante el sueño profundo el cuerpo repara tejidos y regula hormonas del '
@@ -148,8 +127,7 @@ class ResourceCatalog {
       kind: ResourceKind.article,
       clinical: true,
       author: 'Dr. Andrés Molina',
-      imageUrl:
-          'https://images.pexels.com/photos/13865894/pexels-photo-13865894.jpeg?auto=compress&cs=tinysrgb&w=900',
+      imageUrl: 'https://images.pexels.com/photos/13865894/pexels-photo-13865894.jpeg?auto=compress&cs=tinysrgb&w=900',
       tags: ['respiración', 'ansiedad', 'pulso'],
       content:
           'La respiración fisiológica es la que ocurre cuando duermes: el abdomen se '
@@ -174,8 +152,7 @@ class ResourceCatalog {
       kind: ResourceKind.article,
       clinical: true,
       author: 'Psic. Lucía Ferrer',
-      imageUrl:
-          'https://images.pexels.com/photos/8590237/pexels-photo-8590237.jpeg?auto=compress&cs=tinysrgb&w=900',
+      imageUrl: 'https://images.pexels.com/photos/8590237/pexels-photo-8590237.jpeg?auto=compress&cs=tinysrgb&w=900',
       tags: ['vínculos', 'límites', 'autoestima'],
       content:
           'Decir que no suele activar el miedo a decepcionar. Sin embargo, un límite '
@@ -198,8 +175,7 @@ class ResourceCatalog {
       kind: ResourceKind.article,
       clinical: true,
       author: 'Dra. Elena Ramos',
-      imageUrl:
-          'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=900&q=80',
       tags: ['estrés', 'trabajo', 'pausas'],
       content:
           'El estrés sostenido se acumula en el cuerpo aunque la mente siga trabajando. '
