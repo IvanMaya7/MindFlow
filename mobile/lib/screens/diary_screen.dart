@@ -92,7 +92,7 @@ const _stepTitles = [
         : ('Calma estable', _D.mint, _D.mintInk);
 
 (String, Color, Color) _energyBadge(int v) => v <= 3
-    ? ('Fatiga baja', _D.sand, _D.muted)
+    ? ('Fatiga alta', _D.sand, _D.muted)
     : v <= 6
         ? ('Energía moderada', _D.neutral, _D.ink)
         : ('Plena vitalidad', _D.mint, _D.mintInk);
