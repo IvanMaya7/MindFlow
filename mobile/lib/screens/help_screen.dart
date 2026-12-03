@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../data/auth_service.dart' show ApiException;
 import '../data/contacts_service.dart';
 
@@ -23,15 +24,33 @@ class _H {
   static const mintBtnBorder = Color(0xFFABCFB8);
 }
 
-TextStyle _hd(double size,
-        {FontWeight w = FontWeight.w800, Color c = _H.ink, double? ls, double? h}) =>
-    GoogleFonts.nunitoSans(
-        fontSize: size, fontWeight: w, color: c, letterSpacing: ls, height: h);
+TextStyle _hd(
+  double size, {
+  FontWeight w = FontWeight.w800,
+  Color c = _H.ink,
+  double? ls,
+  double? h,
+}) => GoogleFonts.nunitoSans(
+  fontSize: size,
+  fontWeight: w,
+  color: c,
+  letterSpacing: ls,
+  height: h,
+);
 
-TextStyle _tx(double size,
-        {FontWeight w = FontWeight.w400, Color c = _H.muted, double? ls, double? h}) =>
-    GoogleFonts.inter(
-        fontSize: size, fontWeight: w, color: c, letterSpacing: ls, height: h);
+TextStyle _tx(
+  double size, {
+  FontWeight w = FontWeight.w400,
+  Color c = _H.muted,
+  double? ls,
+  double? h,
+}) => GoogleFonts.inter(
+  fontSize: size,
+  fontWeight: w,
+  color: c,
+  letterSpacing: ls,
+  height: h,
+);
 
 String _digits(String s) => s.replaceAll(RegExp(r'[^\d+]'), '');
 
@@ -41,9 +60,13 @@ Future<void> _openUri(BuildContext context, Uri uri) async {
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok) throw Exception('sin aplicación');
   } catch (_) {
-    messenger.showSnackBar(const SnackBar(
-      content: Text('No se pudo abrir la aplicación del teléfono en este dispositivo'),
-    ));
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text(
+          'No se pudo abrir la aplicación del teléfono en este dispositivo',
+        ),
+      ),
+    );
   }
 }
 
@@ -111,7 +134,9 @@ class _HelpScreenState extends State<HelpScreen> {
       toolbarHeight: 64,
       titleSpacing: 16,
       automaticallyImplyLeading: false,
-      shape: Border(bottom: BorderSide(color: _H.border.withValues(alpha: 0.6))),
+      shape: Border(
+        bottom: BorderSide(color: _H.border.withValues(alpha: 0.6)),
+      ),
       title: Row(
         children: [
           Container(
@@ -129,10 +154,12 @@ class _HelpScreenState extends State<HelpScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('MINDFLOW · AYUDA',
-                    overflow: TextOverflow.ellipsis,
-                    style: _tx(10, w: FontWeight.w700, c: _H.muted2, ls: 1)),
-                Text('Panel Diario', style: _hd(16, c: _H.forest)),
+                Text(
+                  'MINDFLOW · AYUDA',
+                  overflow: TextOverflow.ellipsis,
+                  style: _tx(10, w: FontWeight.w700, c: _H.muted2, ls: 1),
+                ),
+                Text('Ayuda', style: _hd(16, c: _H.forest)),
               ],
             ),
           ),
@@ -155,15 +182,31 @@ class _HelpScreenState extends State<HelpScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               // Estos textos le dicen al Inicio qué abrir al regresar
-              _navItem(Icons.menu_book_outlined, 'Diario',
-                  onTap: () => Navigator.of(context).pop('diary')),
-              _navItem(Icons.show_chart, 'Progreso',
-                  onTap: () => Navigator.of(context).pop('progress')),
-              _navItem(Icons.eco_outlined, 'Inicio',
-                  onTap: () => Navigator.of(context).pop()),
-              _navItem(Icons.local_florist_outlined, 'Recursos',
-                  onTap: _openResources),
-              _navItem(Icons.volunteer_activism_outlined, 'Ayuda', selected: true),
+              _navItem(
+                Icons.menu_book_outlined,
+                'Diario',
+                onTap: () => Navigator.of(context).pop('diary'),
+              ),
+              _navItem(
+                Icons.show_chart,
+                'Progreso',
+                onTap: () => Navigator.of(context).pop('progress'),
+              ),
+              _navItem(
+                Icons.eco_outlined,
+                'Inicio',
+                onTap: () => Navigator.of(context).pop(),
+              ),
+              _navItem(
+                Icons.local_florist_outlined,
+                'Recursos',
+                onTap: _openResources,
+              ),
+              _navItem(
+                Icons.volunteer_activism_outlined,
+                'Ayuda',
+                selected: true,
+              ),
             ],
           ),
         ),
@@ -171,8 +214,12 @@ class _HelpScreenState extends State<HelpScreen> {
     );
   }
 
-  Widget _navItem(IconData icon, String label,
-      {bool selected = false, VoidCallback? onTap}) {
+  Widget _navItem(
+    IconData icon,
+    String label, {
+    bool selected = false,
+    VoidCallback? onTap,
+  }) {
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: selected ? null : onTap,
@@ -186,17 +233,21 @@ class _HelpScreenState extends State<HelpScreen> {
                 ? Container(
                     width: 32,
                     height: 32,
-                    decoration:
-                        const BoxDecoration(color: _H.mint, shape: BoxShape.circle),
+                    decoration: const BoxDecoration(
+                      color: _H.mint,
+                      shape: BoxShape.circle,
+                    ),
                     child: Icon(icon, size: 18, color: _H.forest),
                   )
                 : Icon(icon, size: 21, color: _H.muted2),
             const SizedBox(height: 2),
             Text(
               label,
-              style: _tx(10,
-                  w: selected ? FontWeight.w700 : FontWeight.w500,
-                  c: selected ? _H.forest : _H.muted2),
+              style: _tx(
+                10,
+                w: selected ? FontWeight.w700 : FontWeight.w500,
+                c: selected ? _H.forest : _H.muted2,
+              ),
             ),
           ],
         ),
@@ -212,7 +263,10 @@ class _HelpScreenState extends State<HelpScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Red de Apoyo &\nProfesionales', style: _hd(26, ls: -0.65, h: 1.25)),
+          Text(
+            'Red de Apoyo &\nProfesionales',
+            style: _hd(26, ls: -0.65, h: 1.25),
+          ),
           const SizedBox(height: 6),
           Text(
             'Recursos de contención inmediata y, pronto, especialistas cerca de ti, en un entorno seguro.',
@@ -243,18 +297,29 @@ class _HelpScreenState extends State<HelpScreen> {
                         color: _H.terracotta.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(Icons.favorite_border,
-                          size: 17, color: _H.terracotta),
+                      child: const Icon(
+                        Icons.favorite_border,
+                        size: 17,
+                        color: _H.terracotta,
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Flexible(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Asistencia Inmediata',
-                              style: _hd(16, w: FontWeight.w700, h: 1.25)),
-                          Text('Línea gratuita, sin juicio',
-                              style: _tx(11, w: FontWeight.w600, c: _H.terracotta)),
+                          Text(
+                            'Asistencia Inmediata',
+                            style: _hd(16, w: FontWeight.w700, h: 1.25),
+                          ),
+                          Text(
+                            'Línea gratuita, sin juicio',
+                            style: _tx(
+                              11,
+                              w: FontWeight.w600,
+                              c: _H.terracotta,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -263,7 +328,10 @@ class _HelpScreenState extends State<HelpScreen> {
               ),
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: _H.mint,
                   borderRadius: BorderRadius.circular(99),
@@ -276,11 +344,15 @@ class _HelpScreenState extends State<HelpScreen> {
                       width: 8,
                       height: 8,
                       decoration: const BoxDecoration(
-                          color: _H.green, shape: BoxShape.circle),
+                        color: _H.green,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                     const SizedBox(width: 6),
-                    Text('24 horas',
-                        style: _tx(11, w: FontWeight.w700, c: _H.forest)),
+                    Text(
+                      '24 horas',
+                      style: _tx(11, w: FontWeight.w700, c: _H.forest),
+                    ),
                   ],
                 ),
               ),
@@ -298,9 +370,13 @@ class _HelpScreenState extends State<HelpScreen> {
             borderRadius: BorderRadius.circular(16),
             child: InkWell(
               borderRadius: BorderRadius.circular(16),
-              onTap: () => _openUri(context, Uri(scheme: 'tel', path: '8009112000')),
+              onTap: () =>
+                  _openUri(context, Uri(scheme: 'tel', path: '8009112000')),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
                 child: Row(
                   children: [
                     Container(
@@ -310,22 +386,33 @@ class _HelpScreenState extends State<HelpScreen> {
                         color: Colors.white.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(Icons.phone_in_talk_outlined,
-                          size: 18, color: Colors.white),
+                      child: const Icon(
+                        Icons.phone_in_talk_outlined,
+                        size: 18,
+                        color: Colors.white,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Línea de la Vida',
-                              style: _tx(14, w: FontWeight.w700, c: _H.bg)),
-                          Text('800 911 2000 · Gratuita · 24 horas',
-                              style: _tx(11, c: const Color(0xFFAFC8B4))),
+                          Text(
+                            'Línea de la Vida',
+                            style: _tx(14, w: FontWeight.w700, c: _H.bg),
+                          ),
+                          Text(
+                            '800 911 2000 · Gratuita · 24 horas',
+                            style: _tx(11, c: const Color(0xFFAFC8B4)),
+                          ),
                         ],
                       ),
                     ),
-                    const Icon(Icons.arrow_forward, size: 15, color: Colors.white),
+                    const Icon(
+                      Icons.arrow_forward,
+                      size: 15,
+                      color: Colors.white,
+                    ),
                   ],
                 ),
               ),
@@ -339,18 +426,27 @@ class _HelpScreenState extends State<HelpScreen> {
               borderRadius: BorderRadius.circular(16),
               onTap: _openContacts,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 17,
+                  vertical: 14,
+                ),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: _H.cardBorder),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.group_outlined, size: 18, color: _H.forest),
+                    const Icon(
+                      Icons.group_outlined,
+                      size: 18,
+                      color: _H.forest,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Text('Avisar a mis Contactos de Confianza',
-                          style: _tx(13, w: FontWeight.w600, c: _H.forest)),
+                      child: Text(
+                        'Avisar a mis Contactos de Confianza',
+                        style: _tx(13, w: FontWeight.w600, c: _H.forest),
+                      ),
                     ),
                     const Icon(Icons.chevron_right, size: 18, color: _H.muted2),
                   ],
@@ -366,14 +462,17 @@ class _HelpScreenState extends State<HelpScreen> {
                 child: Text('¿Estás en peligro inmediato?', style: _tx(12)),
               ),
               TextButton(
-                onPressed: () => _openUri(context, Uri(scheme: 'tel', path: '911')),
+                onPressed: () =>
+                    _openUri(context, Uri(scheme: 'tel', path: '911')),
                 style: TextButton.styleFrom(
                   foregroundColor: _H.terracotta,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   minimumSize: const Size(0, 32),
                 ),
-                child: Text('Llama al 911',
-                    style: _tx(12, w: FontWeight.w700, c: _H.terracotta)),
+                child: Text(
+                  'Llama al 911',
+                  style: _tx(12, w: FontWeight.w700, c: _H.terracotta),
+                ),
               ),
             ],
           ),
@@ -398,8 +497,11 @@ class _HelpScreenState extends State<HelpScreen> {
                   color: _H.mint,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.verified_user_outlined,
-                    size: 15, color: _H.accent),
+                child: const Icon(
+                  Icons.verified_user_outlined,
+                  size: 15,
+                  color: _H.accent,
+                ),
               ),
               const SizedBox(width: 8),
               Text('Especialistas', style: _hd(16, h: 1.5)),
@@ -466,8 +568,15 @@ class _HelpScreenState extends State<HelpScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('Comparte tu historial', style: _hd(16, h: 1.25)),
-                    Text('Para que tu terapeuta no empiece de cero',
-                        style: _tx(11.5, w: FontWeight.w700, c: _H.accent, h: 1.5)),
+                    Text(
+                      'Para que tu terapeuta no empiece de cero',
+                      style: _tx(
+                        11.5,
+                        w: FontWeight.w700,
+                        c: _H.accent,
+                        h: 1.5,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -490,14 +599,20 @@ class _HelpScreenState extends State<HelpScreen> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.lock_clock_outlined, size: 19, color: _H.accent),
+                const Icon(
+                  Icons.lock_clock_outlined,
+                  size: 19,
+                  color: _H.accent,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Tú decides cuándo compartir',
-                          style: _tx(12, w: FontWeight.w700, c: _H.ink)),
+                      Text(
+                        'Tú decides cuándo compartir',
+                        style: _tx(12, w: FontWeight.w700, c: _H.ink),
+                      ),
                       Text(
                         'El código QR expira en 15 minutos y se corta al cerrar la ventana.',
                         style: _tx(11, h: 1.5),
@@ -516,7 +631,10 @@ class _HelpScreenState extends State<HelpScreen> {
               borderRadius: BorderRadius.circular(12),
               onTap: () => Navigator.of(context).pop('progress'),
               child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 17),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 14,
+                  horizontal: 17,
+                ),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: _H.mintBtnBorder),
@@ -527,8 +645,10 @@ class _HelpScreenState extends State<HelpScreen> {
                     const Icon(Icons.show_chart, size: 16, color: _H.forest),
                     const SizedBox(width: 8),
                     Flexible(
-                      child: Text('Generar reporte desde Progreso',
-                          style: _tx(13, w: FontWeight.w700, c: _H.forest)),
+                      child: Text(
+                        'Generar reporte desde Progreso',
+                        style: _tx(13, w: FontWeight.w700, c: _H.forest),
+                      ),
                     ),
                   ],
                 ),
@@ -579,20 +699,26 @@ class _ContactsSheetState extends State<_ContactsSheet> {
                 if (snap.connectionState != ConnectionState.done) {
                   return const Padding(
                     padding: EdgeInsets.symmetric(vertical: 24),
-                    child: Center(child: CircularProgressIndicator(color: _H.forest)),
+                    child: Center(
+                      child: CircularProgressIndicator(color: _H.forest),
+                    ),
                   );
                 }
                 if (snap.hasError) {
                   final e = snap.error;
                   return Text(
-                    e is ApiException ? e.message : 'No se pudieron cargar tus contactos',
+                    e is ApiException
+                        ? e.message
+                        : 'No se pudieron cargar tus contactos',
                     style: _tx(13, c: Theme.of(context).colorScheme.error),
                   );
                 }
                 final contacts = snap.data ?? [];
                 if (contacts.isEmpty) {
-                  return Text('No tienes contactos de confianza guardados.',
-                      style: _tx(13));
+                  return Text(
+                    'No tienes contactos de confianza guardados.',
+                    style: _tx(13),
+                  );
                 }
                 return Column(
                   children: [
@@ -630,14 +756,19 @@ class _ContactsSheetState extends State<_ContactsSheet> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () => _openUri(context, Uri(scheme: 'tel', path: phone)),
+                  onPressed: () =>
+                      _openUri(context, Uri(scheme: 'tel', path: phone)),
                   icon: const Icon(Icons.call_outlined, size: 16),
-                  label: Text('Llamar', style: _tx(13, w: FontWeight.w600, c: _H.forest)),
+                  label: Text(
+                    'Llamar',
+                    style: _tx(13, w: FontWeight.w600, c: _H.forest),
+                  ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: _H.forest,
                     side: const BorderSide(color: _H.cardBorder),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
               ),
@@ -646,15 +777,20 @@ class _ContactsSheetState extends State<_ContactsSheet> {
                 child: FilledButton.icon(
                   onPressed: () => _openUri(
                     context,
-                    Uri.parse('sms:$phone?body=${Uri.encodeComponent(_message)}'),
+                    Uri.parse(
+                      'sms:$phone?body=${Uri.encodeComponent(_message)}',
+                    ),
                   ),
                   icon: const Icon(Icons.chat_bubble_outline, size: 16),
-                  label: Text('Mensaje',
-                      style: _tx(13, w: FontWeight.w700, c: Colors.white)),
+                  label: Text(
+                    'Mensaje',
+                    style: _tx(13, w: FontWeight.w700, c: Colors.white),
+                  ),
                   style: FilledButton.styleFrom(
                     backgroundColor: _H.forest,
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
               ),

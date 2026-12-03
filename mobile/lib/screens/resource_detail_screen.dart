@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../core/formatters.dart';
+import '../data/odphp_service.dart';
 import '../data/resource.dart';
 
 class _D {
@@ -16,21 +20,33 @@ class _D {
   static const sageRing = Color(0xFFC9DCCF);
 }
 
-TextStyle _head(double size,
-        {FontWeight w = FontWeight.w800,
-        Color c = _D.ink,
-        double? ls,
-        double? h}) =>
-    GoogleFonts.nunitoSans(
-        fontSize: size, fontWeight: w, color: c, letterSpacing: ls, height: h);
+TextStyle _head(
+  double size, {
+  FontWeight w = FontWeight.w800,
+  Color c = _D.ink,
+  double? ls,
+  double? h,
+}) => GoogleFonts.nunitoSans(
+  fontSize: size,
+  fontWeight: w,
+  color: c,
+  letterSpacing: ls,
+  height: h,
+);
 
-TextStyle _body(double size,
-        {FontWeight w = FontWeight.w400,
-        Color c = _D.muted,
-        double? ls,
-        double? h}) =>
-    GoogleFonts.inter(
-        fontSize: size, fontWeight: w, color: c, letterSpacing: ls, height: h);
+TextStyle _body(
+  double size, {
+  FontWeight w = FontWeight.w400,
+  Color c = _D.muted,
+  double? ls,
+  double? h,
+}) => GoogleFonts.inter(
+  fontSize: size,
+  fontWeight: w,
+  color: c,
+  letterSpacing: ls,
+  height: h,
+);
 
 class ResourceDetailScreen extends StatefulWidget {
   const ResourceDetailScreen({
@@ -58,9 +74,11 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(next
-            ? 'Artículo guardado para leer después'
-            : 'Artículo quitado de guardados'),
+        content: Text(
+          next
+              ? 'Artículo guardado para leer después'
+              : 'Artículo quitado de guardados',
+        ),
       ),
     );
   }
@@ -75,6 +93,18 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
       ),
       builder: (_) => _GuideSessionSheet(resource: widget.resource),
     );
+  }
+
+  Future<void> _openSource(Resource resource) async {
+    final url = resource.sourceUrl ?? OdphpService.siteUrl;
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo abrir el enlace')),
+      );
+    }
   }
 
   @override
@@ -105,8 +135,10 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text('Recursos', style: _head(17)),
-            Text('Lectura psicoeducativa',
-                style: _body(11, w: FontWeight.w500, ls: 0.2)),
+            Text(
+              'Lectura psicoeducativa',
+              style: _body(11, w: FontWeight.w500, ls: 0.2),
+            ),
           ],
         ),
         actions: [
@@ -166,36 +198,22 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                             children: [
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 4),
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
                                 decoration: BoxDecoration(
                                   color: _D.bg.withValues(alpha: 0.92),
                                   borderRadius: BorderRadius.circular(99),
                                 ),
-                                child: Text(r.category,
-                                    style: _body(11,
-                                        w: FontWeight.w700, c: _D.forest)),
-                              ),
-                              const SizedBox(width: 8),
-                              if (r.clinical)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: _D.forest.withValues(alpha: 0.88),
-                                    borderRadius: BorderRadius.circular(99),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(Icons.verified,
-                                          size: 12, color: _D.bg),
-                                      const SizedBox(width: 4),
-                                      Text('Revisión médica',
-                                          style: _body(10.5,
-                                              w: FontWeight.w600, c: _D.bg)),
-                                    ],
+                                child: Text(
+                                  r.category,
+                                  style: _body(
+                                    11,
+                                    w: FontWeight.w700,
+                                    c: _D.forest,
                                   ),
                                 ),
+                              ),
                             ],
                           ),
                         ),
@@ -210,13 +228,14 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                   [
                     if (r.author != null && r.author!.trim().isNotEmpty)
                       r.author!,
+                    if (r.lastUpdated != null)
+                      'Actualizado ${formatShortDateEs(r.lastUpdated!)}',
                     r.kindLabel,
                   ].join(' • '),
                   style: _body(12, w: FontWeight.w500, c: _D.muted2),
                 ),
                 const SizedBox(height: 12),
-                Text(r.description,
-                    style: _body(14.5, h: 1.65, c: _D.body)),
+                Text(r.description, style: _body(14.5, h: 1.65, c: _D.body)),
                 const SizedBox(height: 20),
                 Container(
                   padding: const EdgeInsets.all(20),
@@ -241,14 +260,21 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                               width: 32,
                               height: 32,
                               decoration: const BoxDecoration(
-                                  color: _D.mint, shape: BoxShape.circle),
-                              child: const Icon(Icons.self_improvement,
-                                  size: 17, color: _D.forest),
+                                color: _D.mint,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.self_improvement,
+                                size: 17,
+                                color: _D.forest,
+                              ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
-                              child: Text('La práctica, paso a paso',
-                                  style: _head(17, h: 1.3)),
+                              child: Text(
+                                'La práctica, paso a paso',
+                                style: _head(17, h: 1.3),
+                              ),
                             ),
                           ],
                         ),
@@ -256,42 +282,18 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                       ],
                       for (var i = 0; i < paragraphs.length; i++) ...[
                         if (i > 0) const SizedBox(height: 14),
-                        Text(paragraphs[i].trim(),
-                            style: _body(14, h: 1.75, c: _D.body)),
+                        Text(
+                          paragraphs[i].trim(),
+                          style: _body(14, h: 1.75, c: _D.body),
+                        ),
                       ],
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: _D.mint.withValues(alpha: 0.45),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: const BoxDecoration(
-                            color: Colors.white, shape: BoxShape.circle),
-                        child: const Icon(Icons.shield_outlined,
-                            size: 17, color: _D.forest),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'Contenido psicoeducativo revisado por profesionales. '
-                          'Complementa tu bienestar, pero no sustituye la '
-                          'psicoterapia ni la atención de emergencia.',
-                          style: _body(12.5, h: 1.55, c: _D.body),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                if (r.sourceName != null) ...[
+                  const SizedBox(height: 16),
+                  _sourceCard(r),
+                ],
                 const SizedBox(height: 20),
                 if (isPractice)
                   _primaryButton(
@@ -307,7 +309,9 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                   )
                 else
                   _outlineButton(
-                    _saved ? 'Guardado en tus lecturas' : 'Guardar para leer después',
+                    _saved
+                        ? 'Guardado en tus lecturas'
+                        : 'Guardar para leer después',
                     icon: _saved ? Icons.bookmark : Icons.bookmark_border,
                     onTap: _toggleSaved,
                   ),
@@ -316,8 +320,10 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                   child: TextButton.icon(
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.arrow_back, size: 14),
-                    label: Text('Volver a Recursos',
-                        style: _body(13, w: FontWeight.w500)),
+                    label: Text(
+                      'Volver a Recursos',
+                      style: _body(13, w: FontWeight.w500),
+                    ),
                     style: TextButton.styleFrom(foregroundColor: _D.muted),
                   ),
                 ),
@@ -329,8 +335,76 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
     );
   }
 
-  Widget _primaryButton(String label,
-      {required VoidCallback onTap, IconData? icon}) {
+  Widget _sourceCard(Resource resource) {
+    final logo = resource.sourceLogoUrl;
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => _openSource(resource),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: _D.border),
+          ),
+          child: Row(
+            children: [
+              if (logo != null && logo.isNotEmpty)
+                SizedBox(
+                  width: 128,
+                  height: 18,
+                  child: SvgPicture.network(
+                    logo,
+                    fit: BoxFit.contain,
+                    alignment: Alignment.centerLeft,
+                    placeholderBuilder: (_) => const SizedBox.shrink(),
+                    errorBuilder: (_, _, _) => const Icon(
+                      Icons.health_and_safety_outlined,
+                      size: 18,
+                      color: _D.accent,
+                    ),
+                  ),
+                )
+              else
+                const Icon(
+                  Icons.health_and_safety_outlined,
+                  size: 18,
+                  color: _D.accent,
+                ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      resource.sourceName!,
+                      style: _body(12, w: FontWeight.w700, c: _D.ink),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      resource.lastUpdated != null
+                          ? 'Actualizado ${formatShortDateEs(resource.lastUpdated!)}'
+                          : 'Ver contenido original',
+                      style: _body(10.5, c: _D.muted2),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.open_in_new, size: 15, color: _D.accent),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _primaryButton(
+    String label, {
+    required VoidCallback onTap,
+    IconData? icon,
+  }) {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
@@ -353,7 +427,10 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(label, style: _body(15, w: FontWeight.w600, c: _D.bg)),
+                Text(
+                  label,
+                  style: _body(15, w: FontWeight.w600, c: _D.bg),
+                ),
                 if (icon != null) ...[
                   const SizedBox(width: 8),
                   Icon(icon, size: 18, color: _D.bg),
@@ -366,8 +443,11 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
     );
   }
 
-  Widget _outlineButton(String label,
-      {required VoidCallback onTap, IconData? icon}) {
+  Widget _outlineButton(
+    String label, {
+    required VoidCallback onTap,
+    IconData? icon,
+  }) {
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(12),
@@ -387,8 +467,10 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                 Icon(icon, size: 18, color: _D.forest),
                 const SizedBox(width: 8),
               ],
-              Text(label,
-                  style: _body(14, w: FontWeight.w600, c: _D.forest)),
+              Text(
+                label,
+                style: _body(14, w: FontWeight.w600, c: _D.forest),
+              ),
             ],
           ),
         ),
@@ -439,8 +521,10 @@ class _GuideSessionSheetState extends State<_GuideSessionSheet>
               ),
             ),
             const SizedBox(height: 20),
-            Text(r.category.toUpperCase(),
-                style: _body(10.5, w: FontWeight.w800, c: _D.accent, ls: 1.1)),
+            Text(
+              r.category.toUpperCase(),
+              style: _body(10.5, w: FontWeight.w800, c: _D.accent, ls: 1.1),
+            ),
             const SizedBox(height: 6),
             Text('Respira conmigo', style: _head(23, h: 1.25)),
             const SizedBox(height: 6),
@@ -464,13 +548,13 @@ class _GuideSessionSheetState extends State<_GuideSessionSheet>
                     final phase = inhale
                         ? 'Inhala'
                         : hold
-                            ? 'Sostén'
-                            : 'Exhala';
+                        ? 'Sostén'
+                        : 'Exhala';
                     final progress = inhale
                         ? t * 3
                         : hold
-                            ? 1.0
-                            : 1 - (t - 2 / 3) * 3;
+                        ? 1.0
+                        : 1 - (t - 2 / 3) * 3;
                     final scale = 0.74 + 0.26 * progress;
 
                     return Stack(
@@ -481,8 +565,7 @@ class _GuideSessionSheetState extends State<_GuideSessionSheet>
                           height: 224,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            border: Border.all(
-                                color: _D.sageRing, width: 1.5),
+                            border: Border.all(color: _D.sageRing, width: 1.5),
                           ),
                         ),
                         Transform.scale(
@@ -512,14 +595,19 @@ class _GuideSessionSheetState extends State<_GuideSessionSheet>
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(phase,
-                                      style: _head(26,
-                                          c: _D.forest, ls: -0.4)),
+                                  Text(
+                                    phase,
+                                    style: _head(26, c: _D.forest, ls: -0.4),
+                                  ),
                                   const SizedBox(height: 2),
-                                  Text('Inhala 4 · Sostén 4 · Exhala 4',
-                                      style: _body(11,
-                                          w: FontWeight.w500,
-                                          c: _D.forest)),
+                                  Text(
+                                    'Inhala 4 · Sostén 4 · Exhala 4',
+                                    style: _body(
+                                      11,
+                                      w: FontWeight.w500,
+                                      c: _D.forest,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -553,8 +641,10 @@ class _GuideSessionSheetState extends State<_GuideSessionSheet>
                       border: Border.all(color: _D.border, width: 1.2),
                     ),
                     child: Center(
-                      child: Text('Terminar sesión',
-                          style: _body(14, w: FontWeight.w600, c: _D.forest)),
+                      child: Text(
+                        'Terminar sesión',
+                        style: _body(14, w: FontWeight.w600, c: _D.forest),
+                      ),
                     ),
                   ),
                 ),
@@ -589,9 +679,7 @@ class _DetailImage extends StatelessWidget {
           colors: [Color(0xFFE9F1EA), Color(0xFFC9DCCF)],
         ),
       ),
-      child: Center(
-        child: Icon(fallbackIcon, size: 34, color: _D.accent),
-      ),
+      child: Center(child: Icon(fallbackIcon, size: 34, color: _D.accent)),
     );
 
     if (url == null || url!.trim().isEmpty) return fallback;
