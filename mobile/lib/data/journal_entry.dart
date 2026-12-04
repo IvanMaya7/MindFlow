@@ -8,6 +8,10 @@ class JournalEntry {
     this.stressLevel,
     this.sleepHours,
     this.tags = const [],
+    this.bodySensations = const [],
+    this.extractedKeywords = const [],
+    this.sentimentScore,
+    this.riskLevel,
     this.textNotes,
   });
 
@@ -19,19 +23,31 @@ class JournalEntry {
   final int? stressLevel; // 1-10
   final int? sleepHours; // en la base se guarda en sleepQuality
   final List<String> tags;
+  final List<String> bodySensations;
+  final List<String> extractedKeywords;
+  final double? sentimentScore;
+  final String? riskLevel;
   final String? textNotes;
 
   factory JournalEntry.fromJson(Map<String, dynamic> j) => JournalEntry(
-        id: j['id'].toString(),
-        createdAt: DateTime.parse(j['createdAt'] as String).toLocal(),
-        primaryEmotion: (j['primaryEmotion'] ?? '').toString(),
-        emotionIntensity: j['emotionIntensity'] as int?,
-        energyLevel: j['energyLevel'] as int?,
-        stressLevel: j['stressLevel'] as int?,
-        sleepHours: j['sleepQuality'] as int?,
-        tags: (j['tags'] as List?)?.map((e) => e.toString()).toList() ?? [],
-        textNotes: j['textNotes'] as String?,
-      );
+    id: j['id'].toString(),
+    createdAt: DateTime.parse(j['createdAt'] as String).toLocal(),
+    primaryEmotion: (j['primaryEmotion'] ?? '').toString(),
+    emotionIntensity: j['emotionIntensity'] as int?,
+    energyLevel: j['energyLevel'] as int?,
+    stressLevel: j['stressLevel'] as int?,
+    sleepHours: j['sleepQuality'] as int?,
+    tags: (j['tags'] as List?)?.map((e) => e.toString()).toList() ?? [],
+    bodySensations:
+        (j['bodySensations'] as List?)?.map((e) => e.toString()).toList() ??
+        const [],
+    extractedKeywords:
+        (j['extractedKeywords'] as List?)?.map((e) => e.toString()).toList() ??
+        const [],
+    sentimentScore: (j['sentimentScore'] as num?)?.toDouble(),
+    riskLevel: j['riskLevel']?.toString(),
+    textNotes: j['textNotes'] as String?,
+  );
 }
 
 /// Cálculos del Inicio a partir de la lista (viene ordenada de más nueva a más vieja).
@@ -43,7 +59,7 @@ class JournalStats {
 
   bool get isEmpty => entries.isEmpty;
 
-    static const dailyLimit = 5;
+  static const dailyLimit = 5;
 
   /// Cuántos registros hizo hoy (hora del teléfono).
   int get todayCount {
@@ -91,7 +107,9 @@ class JournalStats {
   int get streak {
     final days = entries.map((e) => _day(e.createdAt)).toSet();
     var cursor = _day(DateTime.now());
-    if (!days.contains(cursor)) cursor = cursor.subtract(const Duration(days: 1));
+    if (!days.contains(cursor)) {
+      cursor = cursor.subtract(const Duration(days: 1));
+    }
     var n = 0;
     while (days.contains(cursor)) {
       n++;
@@ -107,7 +125,9 @@ class JournalStats {
         .map(pick)
         .whereType<int>()
         .toList();
-    if (vals.isEmpty) return null;
+    if (vals.isEmpty) {
+      return null;
+    }
     return vals.reduce((a, b) => a + b) / vals.length;
   }
 
@@ -115,20 +135,33 @@ class JournalStats {
   String? get insight {
     if (entries.isEmpty) return null;
     final now = DateTime.now();
-    final thisWeek = _avg((e) => e.stressLevel, now.subtract(const Duration(days: 7)), now);
-    final prevWeek = _avg((e) => e.stressLevel, now.subtract(const Duration(days: 14)),
-        now.subtract(const Duration(days: 7)));
+    final thisWeek = _avg(
+      (e) => e.stressLevel,
+      now.subtract(const Duration(days: 7)),
+      now,
+    );
+    final prevWeek = _avg(
+      (e) => e.stressLevel,
+      now.subtract(const Duration(days: 14)),
+      now.subtract(const Duration(days: 7)),
+    );
 
     if (thisWeek != null && prevWeek != null) {
       final diff = thisWeek - prevWeek;
-      if (diff <= -1) return 'Tu estrés promedio bajó esta semana respecto a la anterior. Buen ritmo.';
-      if (diff >= 1) return 'Tu estrés promedio subió esta semana respecto a la anterior. Quizá te vendría bien una pausa.';
+      if (diff <= -1) {
+        return 'Tu estrés promedio bajó esta semana respecto a la anterior. Buen ritmo.';
+      }
+      if (diff >= 1) {
+        return 'Tu estrés promedio subió esta semana respecto a la anterior. Quizá te vendría bien una pausa.';
+      }
     }
     final sleep = lastSleep;
     if (sleep != null && sleep < 6) {
       return 'Dormiste pocas horas en tu último registro. Intenta descansar un poco más hoy.';
     }
-    if (streak >= 3) return 'Llevas $streak días seguidos registrando cómo te sientes. Eso construye hábito.';
+    if (streak >= 3) {
+      return 'Llevas $streak días seguidos registrando cómo te sientes. Eso construye hábito.';
+    }
     return 'Cada registro cuenta. Con más días podremos mostrarte tendencias.';
   }
 }
