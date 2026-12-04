@@ -1,5 +1,5 @@
 const prisma = require("../lib/prisma");
-const AppError = require("../utils/AppError"); // ← igual que en tus otros archivos (ver paso 3)
+const AppError = require("../utils/AppError");
 
 const DAILY_LIMIT = 5;
 const COOLDOWN_MIN = 30;
