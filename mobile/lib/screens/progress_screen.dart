@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../data/auth_service.dart' show ApiException;
 import '../data/report_service.dart';
+import 'profile_screen.dart';
 
 // Paleta de Progreso (tomada del diseño en Figma)
 class _P {
@@ -25,6 +26,7 @@ class _P {
   static const divider = Color(0xFFF0E7D9);
   static const sand = Color(0xFFD4A373);
   static const terracotta = Color(0xFFC87355);
+  static const avatar = Color(0xFF4D6453);
 }
 
 TextStyle _hd(double size,
@@ -71,6 +73,11 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
   void _openHelp() {
     Navigator.of(context).pop('help');
+  }
+
+  void _openProfile() {
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const ProfileScreen()));
   }
 
     bool _generating = false;
@@ -200,6 +207,49 @@ class _ProgressScreenState extends State<ProgressScreen> {
           ),
         ],
       ),
+      actions: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(color: _P.border),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: const BoxDecoration(
+                  color: _P.green,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'Sincronizado',
+                style: _tx(11, w: FontWeight.w600, c: _P.forest),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Material(
+          color: _P.avatar,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: _openProfile,
+            child: const SizedBox(
+              width: 32,
+              height: 32,
+              child: Icon(Icons.person_outline, size: 16, color: Colors.white),
+            ),
+          ),
+        ),
+        const SizedBox(width: 16),
+      ],
     );
   }
 

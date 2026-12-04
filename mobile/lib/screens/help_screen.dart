@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../data/auth_service.dart' show ApiException;
 import '../data/contacts_service.dart';
+import 'profile_screen.dart';
 
 // Paleta de Ayuda (tomada del diseño en Figma)
 class _H {
@@ -22,6 +23,7 @@ class _H {
   static const green = Color(0xFF10B981);
   static const mintBtn = Color(0xFFC3E8D1);
   static const mintBtnBorder = Color(0xFFABCFB8);
+  static const avatar = Color(0xFF4D6453);
 }
 
 TextStyle _hd(
@@ -80,6 +82,11 @@ class HelpScreen extends StatefulWidget {
 class _HelpScreenState extends State<HelpScreen> {
   void _openResources() {
     Navigator.of(context).pop('resources');
+  }
+
+  void _openProfile() {
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const ProfileScreen()));
   }
 
   void _openContacts() {
@@ -165,6 +172,49 @@ class _HelpScreenState extends State<HelpScreen> {
           ),
         ],
       ),
+      actions: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(color: _H.border),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: const BoxDecoration(
+                  color: _H.green,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'Sincronizado',
+                style: _tx(11, w: FontWeight.w600, c: _H.forest),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Material(
+          color: _H.avatar,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: _openProfile,
+            child: const SizedBox(
+              width: 32,
+              height: 32,
+              child: Icon(Icons.person_outline, size: 16, color: Colors.white),
+            ),
+          ),
+        ),
+        const SizedBox(width: 16),
+      ],
     );
   }
 
