@@ -1,3 +1,5 @@
+import 'password_rules.dart';
+
 class Validators {
   static final _emailRe = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]{2,}$');
   static final _nameRe = RegExp(r"^[\p{L}\p{M}' .\-]+$", unicode: true);
@@ -20,6 +22,7 @@ class Validators {
     if (value.length > 72) return 'No puede tener más de 72 caracteres';
     if (!RegExp(r'[A-Za-z]').hasMatch(value)) return 'Incluye al menos una letra';
     if (!RegExp(r'[0-9]').hasMatch(value)) return 'Incluye al menos un número';
+    if (!hasSpecialChar(value)) return passwordSpecialCharMessage;
     return null;
   }
 
