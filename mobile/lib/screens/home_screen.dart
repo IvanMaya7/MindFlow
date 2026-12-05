@@ -16,6 +16,10 @@ import 'progress_screen.dart';
 import 'resources_screen.dart';
 import 'help_screen.dart';
 import 'profile_screen.dart';
+import '../data/recommendation_engine.dart';
+import '../data/resource.dart';
+import '../data/resource_service.dart';
+import 'resource_detail_screen.dart';
 
 // Paleta de la pantalla de inicio (con modo claro y oscuro)
 class _C {
@@ -83,6 +87,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _loadingStats = true;
 
   WeekAnalysis? _analysis;
+  Resource? _rec; // lectura recomendada según tu último registro
   Timer? _tick;
 
   @override
@@ -105,7 +110,8 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final entries = await _journal.listEntries();
       if (mounted) setState(() => _stats = JournalStats(entries));
-      unawaited(_loadAnalysis()); // sin bloquear: el Inicio ya se ve con los datos
+      unawaited(_loadAnalysis());
+      unawaited(_loadRecommendation()); // sin bloquear: el Inicio ya se ve con los datos
     } on ApiException {
       // Si falla, el Inicio se queda con lo que tenía; no es motivo para un error en pantalla.
     } finally {
@@ -120,6 +126,42 @@ class _HomeScreenState extends State<HomeScreen> {
     } on ApiException {
       // Sin análisis de IA, el Inicio usa la observación por reglas de siempre.
     }
+  }
+
+    Future<void> _loadRecommendation() async {
+    try {
+      final all = await ResourceService().fetchResources();
+      final articles = all.where((r) => r.isArticle).toList();
+      final Resource? rec = RecommendationEngine.recommend(
+        entry: _stats.latest,
+        articles: articles,
+      );
+      if (mounted) setState(() => _rec = rec);
+    } catch (_) {
+      // Sin recomendación, simplemente no se muestra el recuadro.
+    }
+  }
+
+  Future<void> _openRecommendation(Resource r) async {
+    final service = ResourceService();
+    final saved = await service.loadSavedIds();
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ResourceDetailScreen(
+          resource: r,
+          saved: saved.contains(r.id),
+          onSavedChanged: (value) async {
+            if (value) {
+              saved.add(r.id);
+            } else {
+              saved.remove(r.id);
+            }
+            await service.saveSavedIds(saved);
+          },
+        ),
+      ),
+    );
   }
 
   // Claves que entiende el backend, en el mismo orden que los chips
@@ -911,7 +953,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _insight() {
+    Widget _insight() {
+    final rec = _rec;
     return _Card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -963,71 +1006,63 @@ class _HomeScreenState extends State<HomeScreen> {
                     'Aún no tienes registros. Toca una emoción arriba para empezar.'),
             style: _body(13.5, w: FontWeight.w600, c: _C.ink, h: 1.62),
           ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(11),
-            decoration: BoxDecoration(
+          if (rec != null) ...[
+            const SizedBox(height: 12),
+            Material(
               color: _C.chip,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: _C.border.withValues(alpha: 0.6)),
-            ),
-            child: Row(
-              children: [
-                const _PhotoPlaceholder(
-                  size: 48,
-                  icon: Icons.emoji_food_beverage_outlined,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => _openRecommendation(rec),
+                child: Container(
+                  padding: const EdgeInsets.all(11),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: _C.border.withValues(alpha: 0.6)),
+                  ),
+                  child: Row(
                     children: [
-                      Text(
-                        'RECOMENDACIÓN ACTIVA',
-                        style: _body(
-                          11,
-                          w: FontWeight.w700,
-                          c: _C.accent,
-                          ls: 0.55,
+                      const _PhotoPlaceholder(
+                        size: 48,
+                        icon: Icons.menu_book_outlined,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'LECTURA PARA TI',
+                              style: _body(
+                                11,
+                                w: FontWeight.w700,
+                                c: _C.accent,
+                                ls: 0.55,
+                              ),
+                            ),
+                            Text(
+                              rec.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: _head(13, w: FontWeight.w700, h: 1.3),
+                            ),
+                            Text(
+                              '${rec.readMinutes} min de lectura · ${rec.category}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: _body(11, h: 1.5),
+                            ),
+                          ],
                         ),
                       ),
-                      Text(
-                        'Infusión tibia & luz natural 10 min',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: _head(13, w: FontWeight.w700),
-                      ),
-                      Text(
-                        'Prolonga la ventana de alerta sin elevar cortisol.',
-                        style: _body(11, h: 1.5),
-                      ),
+                      const SizedBox(width: 12),
+                      Icon(Icons.arrow_forward, size: 16, color: _C.forest),
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
-                Material(
-                  color: _C.card,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    side: BorderSide(color: _C.border),
-                  ),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: _openDiary,
-                    child: SizedBox(
-                      width: 32,
-                      height: 32,
-                      child: Icon(
-                        Icons.arrow_forward,
-                        size: 14,
-                        color: _C.forest,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

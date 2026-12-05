@@ -2,7 +2,7 @@ const prisma = require("../lib/prisma");
 const AppError = require("../utils/AppError");
 
 const DAILY_LIMIT = 5;
-const COOLDOWN_MIN = 2;
+const COOLDOWN_MIN = 30;
 
 // Inicio del día del usuario (medianoche en SU zona horaria), expresado en UTC.
 // offsetMin es el desfase de la app: México (UTC-6) manda -360.
