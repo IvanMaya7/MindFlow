@@ -1,6 +1,4 @@
 const { analyzeEntry } = require("./analysis.service");
-
-const { analyzeEntry } = require("./analysis.service");
 const prisma = require("../lib/prisma");
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
