@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/app_theme.dart';
 import '../core/formatters.dart';
 import '../data/auth_service.dart' show ApiException;
 import '../data/journal_entry.dart';
@@ -11,36 +13,56 @@ import '../data/odphp_service.dart';
 import '../data/recommendation_engine.dart';
 import '../data/resource.dart';
 import '../data/resource_service.dart';
+<<<<<<< Updated upstream
+=======
+import '../data/journal_cooldown.dart';
+import '../providers/theme_controller.dart';
+>>>>>>> Stashed changes
 import 'diary_screen.dart';
 import 'profile_screen.dart';
 import 'resource_detail_screen.dart';
 
 // Paleta y tipografía tomadas de la pantalla de Inicio / Diario.
 class _R {
-  static const bg = Color(0xFFF4EBDD);
-  static const ink = Color(0xFF1A2421);
-  static const body = Color(0xFF263B30);
-  static const muted = Color(0xFF566A60);
-  static const muted2 = Color(0xFF556F60);
-  static const forest = Color(0xFF1E3A2B);
-  static const accent = Color(0xFF3B6E51);
-  static const border = Color(0xFFD1E2D6);
-  static const input = Color(0xFFF6ECDC);
-  static const mint = Color(0xFFE4F0E7);
-  static const green = Color(0xFF10B981);
-  static const avatar = Color(0xFF4D6453);
+  static bool get _dark => ThemeController.instance.isDark;
+
+  static Color get bg =>
+      _dark ? AppColors.darkBg : const Color(0xFFF4EBDD);
+  static Color get ink =>
+      _dark ? AppColors.darkInk : const Color(0xFF1A2421);
+  static Color get body =>
+      _dark ? AppColors.darkBody : const Color(0xFF263B30);
+  static Color get muted =>
+      _dark ? AppColors.darkMuted : const Color(0xFF566A60);
+  static Color get muted2 =>
+      _dark ? AppColors.darkMuted2 : const Color(0xFF556F60);
+  static Color get forest =>
+      _dark ? AppColors.darkForest : const Color(0xFF1E3A2B);
+  static Color get accent =>
+      _dark ? AppColors.darkAccent : const Color(0xFF3B6E51);
+  static Color get border =>
+      _dark ? AppColors.darkBorder : const Color(0xFFD1E2D6);
+  static Color get input =>
+      _dark ? AppColors.darkInput : const Color(0xFFF6ECDC);
+  static Color get mint =>
+      _dark ? AppColors.darkMint : const Color(0xFFE4F0E7);
+  static Color get green =>
+      _dark ? AppColors.darkGreen : const Color(0xFF10B981);
+  static Color get avatar =>
+      _dark ? AppColors.darkAvatar : const Color(0xFF4D6453);
+  static Color get card => _dark ? AppColors.darkCard : Colors.white;
 }
 
 TextStyle _head(
   double size, {
   FontWeight w = FontWeight.w800,
-  Color c = _R.ink,
+  Color? c,
   double? ls,
   double? h,
 }) => GoogleFonts.nunitoSans(
   fontSize: size,
   fontWeight: w,
-  color: c,
+  color: c ?? _R.ink,
   letterSpacing: ls,
   height: h,
 );
@@ -48,13 +70,13 @@ TextStyle _head(
 TextStyle _body(
   double size, {
   FontWeight w = FontWeight.w400,
-  Color c = _R.muted,
+  Color? c,
   double? ls,
   double? h,
 }) => GoogleFonts.inter(
   fontSize: size,
   fontWeight: w,
-  color: c,
+  color: c ?? _R.muted,
   letterSpacing: ls,
   height: h,
 );
@@ -380,7 +402,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
               const SizedBox(height: 16),
               Row(
                 children: [
-                  const Icon(Icons.bookmark, size: 20, color: _R.forest),
+                  Icon(Icons.bookmark, size: 20, color: _R.forest),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text('Artículos guardados', style: _head(18)),
@@ -388,7 +410,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                   IconButton(
                     visualDensity: VisualDensity.compact,
                     onPressed: () => Navigator.of(sheetCtx).pop(),
-                    icon: const Icon(Icons.close, size: 20, color: _R.muted),
+                    icon: Icon(Icons.close, size: 20, color: _R.muted),
                   ),
                 ],
               ),
@@ -410,7 +432,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                     itemBuilder: (_, i) {
                       final r = saved[i];
                       return Material(
-                        color: Colors.white,
+                        color: _R.card,
                         borderRadius: BorderRadius.circular(14),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(14),
@@ -462,7 +484,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                                     _toggleSaved(r);
                                     Navigator.of(sheetCtx).pop();
                                   },
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.bookmark_remove_outlined,
                                     size: 19,
                                     color: _R.forest,
@@ -488,6 +510,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<ThemeController>();
     return Scaffold(
       backgroundColor: _R.bg,
       appBar: _header(),
@@ -499,7 +522,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
             ? ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.only(top: 120),
-                children: const [
+                children: [
                   Center(child: CircularProgressIndicator(color: _R.forest)),
                 ],
               )
@@ -580,7 +603,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: _R.card,
             borderRadius: BorderRadius.circular(99),
             border: Border.all(color: _R.border),
           ),
@@ -590,7 +613,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
               Container(
                 width: 8,
                 height: 8,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: _R.green,
                   shape: BoxShape.circle,
                 ),
@@ -626,7 +649,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     return Container(
       decoration: BoxDecoration(
         color: _R.bg.withValues(alpha: 0.95),
-        border: const Border(top: BorderSide(color: _R.border)),
+        border: Border(top: BorderSide(color: _R.border)),
       ),
       child: SafeArea(
         top: false,
@@ -674,7 +697,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                 ? Container(
                     width: 32,
                     height: 32,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: _R.mint,
                       shape: BoxShape.circle,
                     ),
@@ -705,7 +728,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 1),
               child: Icon(Icons.menu_book, size: 15, color: _R.ink),
             ),
@@ -739,7 +762,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 1),
                 child: Icon(Icons.auto_awesome, size: 18, color: _R.accent),
               ),
@@ -773,7 +796,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
           const SizedBox(height: 14),
           Row(
             children: [
-              const Icon(Icons.schedule, size: 16, color: _R.accent),
+              Icon(Icons.schedule, size: 16, color: _R.accent),
               const SizedBox(width: 7),
               Text(
                 '${r.readMinutes} min de lectura',
@@ -948,7 +971,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.graphic_eq, size: 15, color: _R.accent),
+              Icon(Icons.graphic_eq, size: 15, color: _R.accent),
               const SizedBox(width: 6),
               Text(
                 'Contención Inmediata',
@@ -988,7 +1011,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
         Container(
           width: 46,
           height: 46,
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: _R.mint,
             shape: BoxShape.circle,
           ),
@@ -1079,7 +1102,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
             decoration: InputDecoration(
               hintText: 'Buscar por técnica, emoción o síntoma',
               hintStyle: _body(13, c: _R.muted),
-              prefixIcon: const Icon(Icons.search, size: 20, color: _R.muted),
+              prefixIcon: Icon(Icons.search, size: 20, color: _R.muted),
               prefixIconConstraints: const BoxConstraints(
                 minWidth: 42,
                 minHeight: 20,
@@ -1104,7 +1127,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: _R.accent, width: 1.3),
+                borderSide: BorderSide(color: _R.accent, width: 1.3),
               ),
             ),
           ),
@@ -1124,7 +1147,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Column(
                 children: [
-                  const SizedBox(
+                  SizedBox(
                     width: 22,
                     height: 22,
                     child: CircularProgressIndicator(
@@ -1146,7 +1169,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
               padding: const EdgeInsets.symmetric(vertical: 18),
               child: Column(
                 children: [
-                  const Icon(Icons.search_off, size: 26, color: _R.muted2),
+                  Icon(Icons.search_off, size: 26, color: _R.muted2),
                   const SizedBox(height: 8),
                   Text(
                     'No encontramos lecturas con esa búsqueda.',
@@ -1194,7 +1217,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                   fit: BoxFit.contain,
                   alignment: Alignment.centerLeft,
                   placeholderBuilder: (_) => const SizedBox.shrink(),
-                  errorBuilder: (_, _, _) => const Icon(
+                  errorBuilder: (_, _, _) => Icon(
                     Icons.health_and_safety_outlined,
                     size: 18,
                     color: _R.accent,
@@ -1208,7 +1231,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                   style: _body(10.5, w: FontWeight.w600, c: _R.muted2),
                 ),
               ),
-              const Icon(Icons.open_in_new, size: 14, color: _R.accent),
+              Icon(Icons.open_in_new, size: 14, color: _R.accent),
             ],
           ),
         ),
@@ -1335,7 +1358,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: Row(
             children: [
-              const Icon(Icons.bookmark_border, size: 20, color: _R.ink),
+              Icon(Icons.bookmark_border, size: 20, color: _R.ink),
               Expanded(
                 child: Text(
                   'Ver todos los artículos guardados (${_savedArticles.length})',
@@ -1365,11 +1388,11 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                 Container(
                   width: 36,
                   height: 36,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     color: _R.mint,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.help_outline,
                     size: 18,
                     color: _R.forest,
@@ -1383,7 +1406,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Icon(Icons.arrow_forward, size: 18, color: _R.ink),
+                Icon(Icons.arrow_forward, size: 18, color: _R.ink),
               ],
             ),
           ),
@@ -1455,7 +1478,7 @@ class _Card extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _R.card,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(

@@ -1,41 +1,63 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/app_theme.dart';
 import '../data/auth_service.dart' show ApiException;
 import '../data/contacts_service.dart';
+import '../providers/theme_controller.dart';
 import 'profile_screen.dart';
 
 // Paleta de Ayuda (tomada del diseño en Figma)
 class _H {
-  static const bg = Color(0xFFF4EBDD);
-  static const ink = Color(0xFF1A2421);
-  static const muted = Color(0xFF566A60);
-  static const muted2 = Color(0xFF556F60);
-  static const body = Color(0xFF263B30);
-  static const forest = Color(0xFF1E3A2B);
-  static const accent = Color(0xFF3B6E51);
-  static const border = Color(0xFFD1E2D6);
-  static const mint = Color(0xFFE4F0E7);
-  static const cardBorder = Color(0xFFE4D8C7);
-  static const cream = Color(0xFFF6EDDF);
-  static const terracotta = Color(0xFFC87355);
-  static const green = Color(0xFF10B981);
-  static const mintBtn = Color(0xFFC3E8D1);
-  static const mintBtnBorder = Color(0xFFABCFB8);
-  static const avatar = Color(0xFF4D6453);
+  static bool get _dark => ThemeController.instance.isDark;
+
+  static Color get bg =>
+      _dark ? AppColors.darkBg : const Color(0xFFF4EBDD);
+  static Color get ink =>
+      _dark ? AppColors.darkInk : const Color(0xFF1A2421);
+  static Color get muted =>
+      _dark ? AppColors.darkMuted : const Color(0xFF566A60);
+  static Color get muted2 =>
+      _dark ? AppColors.darkMuted2 : const Color(0xFF556F60);
+  static Color get body =>
+      _dark ? AppColors.darkBody : const Color(0xFF263B30);
+  static Color get forest =>
+      _dark ? AppColors.darkForest : const Color(0xFF1E3A2B);
+  static Color get accent =>
+      _dark ? AppColors.darkAccent : const Color(0xFF3B6E51);
+  static Color get border =>
+      _dark ? AppColors.darkBorder : const Color(0xFFD1E2D6);
+  static Color get mint =>
+      _dark ? AppColors.darkMint : const Color(0xFFE4F0E7);
+  static Color get cardBorder =>
+      _dark ? AppColors.darkBorder : const Color(0xFFE4D8C7);
+  static Color get cream =>
+      _dark ? AppColors.darkSurfaceAlt : const Color(0xFFF6EDDF);
+  static Color get terracotta =>
+      _dark ? AppColors.darkTerracotta : const Color(0xFFC87355);
+  static Color get green =>
+      _dark ? AppColors.darkGreen : const Color(0xFF10B981);
+  static Color get mintBtn =>
+      _dark ? const Color(0xFF2D4A39) : const Color(0xFFC3E8D1);
+  static Color get mintBtnBorder =>
+      _dark ? const Color(0xFF3C5E4A) : const Color(0xFFABCFB8);
+  static Color get avatar =>
+      _dark ? AppColors.darkAvatar : const Color(0xFF4D6453);
+  static Color get card => _dark ? AppColors.darkCard : Colors.white;
 }
 
 TextStyle _hd(
   double size, {
   FontWeight w = FontWeight.w800,
-  Color c = _H.ink,
+  Color? c,
   double? ls,
   double? h,
 }) => GoogleFonts.nunitoSans(
   fontSize: size,
   fontWeight: w,
-  color: c,
+  color: c ?? _H.ink,
   letterSpacing: ls,
   height: h,
 );
@@ -43,13 +65,13 @@ TextStyle _hd(
 TextStyle _tx(
   double size, {
   FontWeight w = FontWeight.w400,
-  Color c = _H.muted,
+  Color? c,
   double? ls,
   double? h,
 }) => GoogleFonts.inter(
   fontSize: size,
   fontWeight: w,
-  color: c,
+  color: c ?? _H.muted,
   letterSpacing: ls,
   height: h,
 );
@@ -103,6 +125,7 @@ class _HelpScreenState extends State<HelpScreen> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<ThemeController>();
     return Scaffold(
       backgroundColor: _H.bg,
       appBar: _header(),
@@ -176,7 +199,7 @@ class _HelpScreenState extends State<HelpScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: _H.card,
             borderRadius: BorderRadius.circular(99),
             border: Border.all(color: _H.border),
           ),
@@ -186,7 +209,7 @@ class _HelpScreenState extends State<HelpScreen> {
               Container(
                 width: 8,
                 height: 8,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: _H.green,
                   shape: BoxShape.circle,
                 ),
@@ -222,7 +245,7 @@ class _HelpScreenState extends State<HelpScreen> {
     return Container(
       decoration: BoxDecoration(
         color: _H.bg.withValues(alpha: 0.95),
-        border: const Border(top: BorderSide(color: _H.border)),
+        border: Border(top: BorderSide(color: _H.border)),
       ),
       child: SafeArea(
         top: false,
@@ -283,7 +306,7 @@ class _HelpScreenState extends State<HelpScreen> {
                 ? Container(
                     width: 32,
                     height: 32,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: _H.mint,
                       shape: BoxShape.circle,
                     ),
@@ -347,7 +370,7 @@ class _HelpScreenState extends State<HelpScreen> {
                         color: _H.terracotta.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.favorite_border,
                         size: 17,
                         color: _H.terracotta,
@@ -393,7 +416,7 @@ class _HelpScreenState extends State<HelpScreen> {
                     Container(
                       width: 8,
                       height: 8,
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         color: _H.green,
                         shape: BoxShape.circle,
                       ),
@@ -486,7 +509,7 @@ class _HelpScreenState extends State<HelpScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.group_outlined,
                       size: 18,
                       color: _H.forest,
@@ -498,7 +521,7 @@ class _HelpScreenState extends State<HelpScreen> {
                         style: _tx(13, w: FontWeight.w600, c: _H.forest),
                       ),
                     ),
-                    const Icon(Icons.chevron_right, size: 18, color: _H.muted2),
+                    Icon(Icons.chevron_right, size: 18, color: _H.muted2),
                   ],
                 ),
               ),
@@ -547,7 +570,7 @@ class _HelpScreenState extends State<HelpScreen> {
                   color: _H.mint,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.verified_user_outlined,
                   size: 15,
                   color: _H.accent,
@@ -574,7 +597,7 @@ class _HelpScreenState extends State<HelpScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.hourglass_empty, size: 18, color: _H.accent),
+                Icon(Icons.hourglass_empty, size: 18, color: _H.accent),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -610,7 +633,7 @@ class _HelpScreenState extends State<HelpScreen> {
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: _H.border),
                 ),
-                child: const Icon(Icons.qr_code_2, size: 20, color: _H.accent),
+                child: Icon(Icons.qr_code_2, size: 20, color: _H.accent),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -649,7 +672,7 @@ class _HelpScreenState extends State<HelpScreen> {
             ),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.lock_clock_outlined,
                   size: 19,
                   color: _H.accent,
@@ -692,7 +715,7 @@ class _HelpScreenState extends State<HelpScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.show_chart, size: 16, color: _H.forest),
+                    Icon(Icons.show_chart, size: 16, color: _H.forest),
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
@@ -747,7 +770,7 @@ class _ContactsSheetState extends State<_ContactsSheet> {
               future: _future,
               builder: (context, snap) {
                 if (snap.connectionState != ConnectionState.done) {
-                  return const Padding(
+                  return Padding(
                     padding: EdgeInsets.symmetric(vertical: 24),
                     child: Center(
                       child: CircularProgressIndicator(color: _H.forest),
@@ -791,7 +814,7 @@ class _ContactsSheetState extends State<_ContactsSheet> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _H.card,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _H.cardBorder),
       ),
@@ -815,7 +838,7 @@ class _ContactsSheetState extends State<_ContactsSheet> {
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: _H.forest,
-                    side: const BorderSide(color: _H.cardBorder),
+                    side: BorderSide(color: _H.cardBorder),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -865,7 +888,7 @@ class _Card extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _H.card,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: _H.cardBorder),
         boxShadow: [

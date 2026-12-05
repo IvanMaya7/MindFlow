@@ -3,8 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+<<<<<<< Updated upstream
 
+=======
+import '../core/app_theme.dart';
+>>>>>>> Stashed changes
 import '../providers/auth_provider.dart';
+import '../providers/theme_controller.dart';
 import '../data/auth_service.dart' show ApiException;
 import '../data/journal_service.dart';
 import '../data/journal_entry.dart';
@@ -17,21 +22,38 @@ import 'profile_screen.dart';
 
 // Paleta de la pantalla de inicio (tomada del diseño en Figma)
 class _C {
-  static const bg = Color(0xFFF4EBDD);
-  static const ink = Color(0xFF1A2421);
-  static const muted = Color(0xFF566A60);
-  static const muted2 = Color(0xFF556F60);
-  static const forest = Color(0xFF1E3A2B);
-  static const accent = Color(0xFF3B6E51);
-  static const border = Color(0xFFD1E2D6);
-  static const chip = Color(0xFFF1F7F2);
-  static const mint = Color(0xFFE4F0E7);
-  static const track = Color(0xFFEDF3EE);
-  static const green = Color(0xFF10B981);
-  static const avatar = Color(0xFF4D6453);
-  static const body = Color(0xFF263B30);
+  static bool get _dark => ThemeController.instance.isDark;
+
+  static Color get bg =>
+      _dark ? AppColors.darkBg : const Color(0xFFF4EBDD);
+  static Color get ink =>
+      _dark ? AppColors.darkInk : const Color(0xFF1A2421);
+  static Color get muted =>
+      _dark ? AppColors.darkMuted : const Color(0xFF566A60);
+  static Color get muted2 =>
+      _dark ? AppColors.darkMuted2 : const Color(0xFF556F60);
+  static Color get forest =>
+      _dark ? AppColors.darkForest : const Color(0xFF1E3A2B);
+  static Color get accent =>
+      _dark ? AppColors.darkAccent : const Color(0xFF3B6E51);
+  static Color get border =>
+      _dark ? AppColors.darkBorder : const Color(0xFFD1E2D6);
+  static Color get chip =>
+      _dark ? AppColors.darkChip : const Color(0xFFF1F7F2);
+  static Color get mint =>
+      _dark ? AppColors.darkMint : const Color(0xFFE4F0E7);
+  static Color get track =>
+      _dark ? AppColors.darkTrack : const Color(0xFFEDF3EE);
+  static Color get green =>
+      _dark ? AppColors.darkGreen : const Color(0xFF10B981);
+  static Color get avatar =>
+      _dark ? AppColors.darkAvatar : const Color(0xFF4D6453);
+  static Color get body =>
+      _dark ? AppColors.darkBody : const Color(0xFF263B30);
+  static Color get card => _dark ? AppColors.darkCard : Colors.white;
 }
 
+<<<<<<< Updated upstream
 TextStyle _head(
   double size, {
   FontWeight w = FontWeight.w800,
@@ -59,6 +81,25 @@ TextStyle _body(
   letterSpacing: ls,
   height: h,
 );
+=======
+TextStyle _head(double size,
+        {FontWeight w = FontWeight.w800, Color? c, double? ls, double? h}) =>
+    GoogleFonts.nunitoSans(
+        fontSize: size,
+        fontWeight: w,
+        color: c ?? _C.ink,
+        letterSpacing: ls,
+        height: h);
+
+TextStyle _body(double size,
+        {FontWeight w = FontWeight.w400, Color? c, double? ls, double? h}) =>
+    GoogleFonts.inter(
+        fontSize: size,
+        fontWeight: w,
+        color: c ?? _C.muted,
+        letterSpacing: ls,
+        height: h);
+>>>>>>> Stashed changes
 
 enum _Day { done, today, pending }
 
@@ -287,6 +328,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<ThemeController>();
     final user = context.watch<AuthProvider>().user;
     final firstName = (user?.displayName ?? '').trim().split(' ').first;
 
@@ -319,8 +361,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 16),
                   ],
                   _route(),
-                  const SizedBox(height: 16),
-                  _pause(),
                 ],
               ),
             ),
@@ -376,7 +416,7 @@ class _HomeScreenState extends State<HomeScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: _C.card,
             borderRadius: BorderRadius.circular(99),
             border: Border.all(color: _C.border),
           ),
@@ -386,10 +426,15 @@ class _HomeScreenState extends State<HomeScreen> {
               Container(
                 width: 8,
                 height: 8,
+<<<<<<< Updated upstream
                 decoration: const BoxDecoration(
                   color: _C.green,
                   shape: BoxShape.circle,
                 ),
+=======
+                decoration:
+                    BoxDecoration(color: _C.green, shape: BoxShape.circle),
+>>>>>>> Stashed changes
               ),
               const SizedBox(width: 6),
               Text(
@@ -422,7 +467,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Container(
       decoration: BoxDecoration(
         color: _C.bg.withValues(alpha: 0.95),
-        border: const Border(top: BorderSide(color: _C.border)),
+        border: Border(top: BorderSide(color: _C.border)),
       ),
       child: SafeArea(
         top: false,
@@ -470,10 +515,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 ? Container(
                     width: 32,
                     height: 32,
+<<<<<<< Updated upstream
                     decoration: const BoxDecoration(
                       color: _C.mint,
                       shape: BoxShape.circle,
                     ),
+=======
+                    decoration: BoxDecoration(
+                        color: _C.mint, shape: BoxShape.circle),
+>>>>>>> Stashed changes
                     child: Icon(icon, size: 18, color: _C.forest),
                   )
                 : Icon(icon, size: 21, color: _C.muted2),
@@ -503,11 +553,15 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Row(
               children: [
+<<<<<<< Updated upstream
                 const Icon(
                   Icons.monitor_heart_outlined,
                   size: 14,
                   color: _C.muted,
                 ),
+=======
+                Icon(Icons.monitor_heart_outlined, size: 14, color: _C.muted),
+>>>>>>> Stashed changes
                 const SizedBox(width: 6),
                 Text(
                   'MONITOREO AUTÓNOMO',
@@ -518,9 +572,10 @@ class _HomeScreenState extends State<HomeScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
               decoration: BoxDecoration(
-                color: const Color(0xFFE2EDE5),
+                color: _C.mint,
                 borderRadius: BorderRadius.circular(99),
               ),
+<<<<<<< Updated upstream
               child: Text(
                 '${_stats.daysThisWeek} de 7 días esta semana',
                 style: _body(
@@ -529,6 +584,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   c: const Color(0xFF2E5941),
                 ),
               ),
+=======
+              child: Text('${_stats.daysThisWeek} de 7 días esta semana',
+                  style: _body(12, w: FontWeight.w600, c: _C.accent)),
+>>>>>>> Stashed changes
             ),
           ],
         ),
@@ -553,6 +612,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+<<<<<<< Updated upstream
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -570,6 +630,22 @@ class _HomeScreenState extends State<HomeScreen> {
                         '¿Cómo te sientes justo ahora?',
                         overflow: TextOverflow.ellipsis,
                         style: _head(15, w: FontWeight.w700),
+=======
+          if (!quickDone) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Row(
+                    children: [
+                      Icon(Icons.sentiment_satisfied_alt_outlined,
+                          size: 16, color: _C.forest),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text('¿Cómo te sientes justo ahora?',
+                            overflow: TextOverflow.ellipsis,
+                            style: _head(15, w: FontWeight.w700)),
+>>>>>>> Stashed changes
                       ),
                     ),
                   ],
@@ -586,8 +662,35 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (i > 0) const SizedBox(width: 6),
                 _moodChip(i),
               ],
+<<<<<<< Updated upstream
             ],
           ),
+=======
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                for (var i = 0; i < _moods.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  _moodChip(i),
+                ],
+              ],
+            ),
+          ] else
+            Row(
+              children: [
+                Icon(Icons.check_circle_outline,
+                    size: 16, color: _C.accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Hoy ya registraste cómo te sientes. El toque rápido vuelve mañana.',
+                    style: _body(12.5, w: FontWeight.w500, c: _C.forest, h: 1.5),
+                  ),
+                ),
+              ],
+            ),
+>>>>>>> Stashed changes
           const SizedBox(height: 12),
           Material(
             color: _C.forest,
@@ -710,11 +813,16 @@ class _HomeScreenState extends State<HomeScreen> {
                         color: _C.mint,
                         borderRadius: BorderRadius.circular(8),
                       ),
+<<<<<<< Updated upstream
                       child: const Icon(
                         Icons.monitor_heart_outlined,
                         size: 15,
                         color: _C.accent,
                       ),
+=======
+                      child: Icon(Icons.monitor_heart_outlined,
+                          size: 15, color: _C.accent),
+>>>>>>> Stashed changes
                     ),
                     const SizedBox(width: 8),
                     Flexible(
@@ -811,11 +919,11 @@ class _HomeScreenState extends State<HomeScreen> {
             decoration: BoxDecoration(
               color: _C.mint.withValues(alpha: 0.35),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE5E7EB)),
+              border: Border.all(color: _C.border),
             ),
             child: Row(
               children: [
-                const Icon(Icons.spa_outlined, size: 14, color: _C.accent),
+                Icon(Icons.spa_outlined, size: 14, color: _C.accent),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -926,8 +1034,8 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Container(
             padding: const EdgeInsets.only(bottom: 11),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Color(0xFFE3EDE6))),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: _C.border)),
             ),
             child: Row(
               children: [
@@ -971,6 +1079,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       'Aún no tienes registros. Toca una emoción arriba para empezar.'),
             style: _body(13.5, w: FontWeight.w600, c: _C.ink, h: 1.62),
           ),
+<<<<<<< Updated upstream
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(11),
@@ -1036,6 +1145,8 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
+=======
+>>>>>>> Stashed changes
         ],
       ),
     );
@@ -1121,16 +1232,21 @@ class _HomeScreenState extends State<HomeScreen> {
                 decoration: BoxDecoration(
                   color: _C.mint,
                   borderRadius: BorderRadius.circular(99),
-                  border: Border.all(color: const Color(0x6688B797)),
+                  border: Border.all(color: _C.border),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+<<<<<<< Updated upstream
                     const Icon(
                       Icons.local_fire_department_outlined,
                       size: 14,
                       color: _C.accent,
                     ),
+=======
+                    Icon(Icons.local_fire_department_outlined,
+                        size: 14, color: _C.accent),
+>>>>>>> Stashed changes
                     const SizedBox(width: 4),
                     Text(
                       streak == 1 ? '1 día de racha' : '$streak días de racha',
@@ -1215,10 +1331,15 @@ class _HomeScreenState extends State<HomeScreen> {
             Container(
               width: 6,
               height: 6,
+<<<<<<< Updated upstream
               decoration: const BoxDecoration(
                 color: _C.forest,
                 shape: BoxShape.circle,
               ),
+=======
+              decoration:
+                  BoxDecoration(color: _C.forest, shape: BoxShape.circle),
+>>>>>>> Stashed changes
             ),
           ],
         );
@@ -1247,6 +1368,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+<<<<<<< Updated upstream
   Widget _pause() {
     return _Card(
       radius: 12,
@@ -1294,29 +1416,25 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+=======
+>>>>>>> Stashed changes
 }
 
 // ---------------- Widgets auxiliares ----------------
 
 class _Card extends StatelessWidget {
-  const _Card({
-    required this.child,
-    this.padding = const EdgeInsets.all(17),
-    this.radius = 16,
-  });
+  const _Card({required this.child});
 
   final Widget child;
-  final EdgeInsets padding;
-  final double radius;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: padding,
+      padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(radius),
+        color: _C.card,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _C.border),
         boxShadow: [
           BoxShadow(
@@ -1330,6 +1448,7 @@ class _Card extends StatelessWidget {
     );
   }
 }
+<<<<<<< Updated upstream
 
 /// Marcador de posición para las fotos del diseño (se reemplaza por la imagen real).
 class _PhotoPlaceholder extends StatelessWidget {
@@ -1351,3 +1470,5 @@ class _PhotoPlaceholder extends StatelessWidget {
     );
   }
 }
+=======
+>>>>>>> Stashed changes

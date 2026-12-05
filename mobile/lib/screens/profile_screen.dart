@@ -2,43 +2,75 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/app_theme.dart';
 import '../data/auth_service.dart' show ApiException;
 import '../data/contacts_service.dart';
 import '../data/profile_service.dart';
 import '../providers/auth_provider.dart';
+import '../providers/theme_controller.dart';
 
 // Paleta de Perfil (tomada del diseño en Figma)
 class _Pf {
-  static const bg = Color(0xFFFFF8F1);
-  static const ink = Color(0xFF1F1B13);
-  static const body = Color(0xFF424843);
-  static const forest = Color(0xFF3E5F4D);
-  static const chipText = Color(0xFF486A57);
-  static const mintChip = Color(0xFFC3E8D1);
-  static const cream = Color(0xFFF6EDDF);
-  static const contactBg = Color(0xFFFCF2E4);
-  static const note = Color(0xFFF0E7D9);
-  static const avatar = Color(0xFF4D6453);
-  static const tagBg = Color(0x66D8C7A6);
-  static const tagText = Color(0xFF5A4E34);
-  static const sand = Color(0xFFF2E1BE);
-  static const sandText = Color(0xFF231A06);
-  static const iconBg = Color(0xFFCFE9D4);
-  static const terracotta = Color(0xFFC87355);
-  static const line = Color(0xFFE4D8C7);
+  static bool get _dark => ThemeController.instance.isDark;
+
+  static Color get bg =>
+      _dark ? AppColors.darkBg : const Color(0xFFFFF8F1);
+  static Color get ink =>
+      _dark ? AppColors.darkInk : const Color(0xFF1F1B13);
+  static Color get body =>
+      _dark ? AppColors.darkBody : const Color(0xFF424843);
+  static Color get forest =>
+      _dark ? AppColors.darkForest : const Color(0xFF3E5F4D);
+  static Color get chipText =>
+      _dark ? const Color(0xFFC5E8CF) : const Color(0xFF486A57);
+  static Color get mintChip =>
+      _dark ? const Color(0xFF2D4A39) : const Color(0xFFC3E8D1);
+  static Color get cream =>
+      _dark ? AppColors.darkSurfaceAlt : const Color(0xFFF6EDDF);
+  static Color get contactBg =>
+      _dark ? const Color(0xFF2A3B32) : const Color(0xFFFCF2E4);
+  static Color get note =>
+      _dark ? const Color(0xFF1F2D25) : const Color(0xFFF0E7D9);
+  static Color get avatar =>
+      _dark ? AppColors.darkAvatar : const Color(0xFF4D6453);
+  static Color get tagBg =>
+      _dark ? const Color(0xFF3E3626) : const Color(0x66D8C7A6);
+  static Color get tagText =>
+      _dark ? const Color(0xFFE8D8B5) : const Color(0xFF5A4E34);
+  static Color get sand =>
+      _dark ? const Color(0xFF3D3524) : const Color(0xFFF2E1BE);
+  static Color get sandText =>
+      _dark ? const Color(0xFFF0E2C4) : const Color(0xFF231A06);
+  static Color get iconBg =>
+      _dark ? const Color(0xFF274332) : const Color(0xFFCFE9D4);
+  static Color get terracotta =>
+      _dark ? AppColors.darkTerracotta : const Color(0xFFC87355);
+  static Color get line =>
+      _dark ? AppColors.darkBorder : const Color(0xFFE4D8C7);
+  static Color get card => _dark ? AppColors.darkCard : Colors.white;
+  static Color get input =>
+      _dark ? AppColors.darkInput : Colors.white;
 }
 
 const _maxContacts = 5;
 
 TextStyle _hd(double size,
-        {FontWeight w = FontWeight.w600, Color c = _Pf.ink, double? ls, double? h}) =>
+        {FontWeight w = FontWeight.w600, Color? c, double? ls, double? h}) =>
     GoogleFonts.nunitoSans(
-        fontSize: size, fontWeight: w, color: c, letterSpacing: ls, height: h);
+        fontSize: size,
+        fontWeight: w,
+        color: c ?? _Pf.ink,
+        letterSpacing: ls,
+        height: h);
 
 TextStyle _tx(double size,
-        {FontWeight w = FontWeight.w400, Color c = _Pf.body, double? ls, double? h}) =>
+        {FontWeight w = FontWeight.w400, Color? c, double? ls, double? h}) =>
     GoogleFonts.inter(
-        fontSize: size, fontWeight: w, color: c, letterSpacing: ls, height: h);
+        fontSize: size,
+        fontWeight: w,
+        color: c ?? _Pf.body,
+        letterSpacing: ls,
+        height: h);
 
 String _initials(String name) {
   final parts =
@@ -59,7 +91,7 @@ InputDecoration _dec(String label, {String? hint}) {
     labelStyle: _tx(13),
     hintStyle: _tx(13, c: _Pf.body.withValues(alpha: 0.5)),
     filled: true,
-    fillColor: Colors.white,
+    fillColor: _Pf.input,
     counterText: '',
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
     border: b(_Pf.line),
@@ -209,6 +241,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<ThemeController>();
     final user = context.watch<AuthProvider>().user;
     final name = (_nameOverride ?? user?.displayName ?? '').trim();
     final email = user?.email ?? '';
@@ -225,7 +258,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         leading: IconButton(
           tooltip: 'Volver',
           onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.arrow_back_ios_new, size: 18, color: _Pf.ink),
+          icon: Icon(Icons.arrow_back_ios_new, size: 18, color: _Pf.ink),
         ),
         title: Text('Perfil y ajustes', style: _hd(18, ls: -0.45)),
       ),
@@ -241,6 +274,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: 20),
                 _contactsCard(),
                 const SizedBox(height: 20),
+                _appearanceCard(),
+                const SizedBox(height: 20),
                 _privacyCard(),
                 const SizedBox(height: 20),
                 _logoutButton(),
@@ -248,7 +283,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.lock_outline, size: 12, color: _Pf.body),
+                    Icon(Icons.lock_outline, size: 12, color: _Pf.body),
                     const SizedBox(width: 6),
                     Text('MindFlow', style: _tx(11, w: FontWeight.w500, ls: 0.22)),
                   ],
@@ -272,7 +307,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             height: 64,
             alignment: Alignment.center,
             decoration:
-                const BoxDecoration(color: _Pf.avatar, shape: BoxShape.circle),
+                BoxDecoration(color: _Pf.avatar, shape: BoxShape.circle),
             child: Text(_initials(name),
                 style: _hd(22, w: FontWeight.w700, c: Colors.white)),
           ),
@@ -296,7 +331,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: InkWell(
                         customBorder: const CircleBorder(),
                         onTap: () => _editProfile(name, email),
-                        child: const SizedBox(
+                        child: SizedBox(
                           width: 32,
                           height: 32,
                           child: Icon(Icons.edit_outlined,
@@ -323,7 +358,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       Container(
                         width: 6,
                         height: 6,
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                             color: _Pf.avatar, shape: BoxShape.circle),
                       ),
                       const SizedBox(width: 6),
@@ -350,7 +385,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.shield_outlined, size: 18, color: _Pf.terracotta),
+              Icon(Icons.shield_outlined, size: 18, color: _Pf.terracotta),
               const SizedBox(width: 8),
               Expanded(
                 child: Text('Red de apoyo & contactos', style: _hd(18, h: 1.45)),
@@ -368,7 +403,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             future: _contacts,
             builder: (context, snap) {
               if (snap.connectionState != ConnectionState.done) {
-                return const Padding(
+                return Padding(
                   padding: EdgeInsets.symmetric(vertical: 20),
                   child: Center(
                       child: CircularProgressIndicator(color: _Pf.forest)),
@@ -551,6 +586,77 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  // ---------------- Apariencia y tema ----------------
+
+  Widget _appearanceCard() {
+    final isDark = context.watch<ThemeController>().isDark;
+    return _Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                    color: _Pf.iconBg, shape: BoxShape.circle),
+                child: Icon(
+                    isDark ? Icons.dark_mode : Icons.light_mode_outlined,
+                    size: 17,
+                    color: _Pf.forest),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Apariencia y Tema', style: _hd(18, h: 1.45)),
+                    Text('Adapta MindFlow a tu entorno', style: _tx(13)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: _Pf.note,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              children: [
+                Icon(isDark ? Icons.nightlight_round : Icons.wb_sunny_outlined,
+                    size: 18, color: _Pf.forest),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Modo Oscuro',
+                          style: _tx(14, w: FontWeight.w600, c: _Pf.ink)),
+                      const SizedBox(height: 2),
+                      Text('Descanso visual y reducción de fatiga ocular',
+                          style: _tx(12, h: 1.4)),
+                    ],
+                  ),
+                ),
+                Switch(
+                  value: isDark,
+                  onChanged: (value) =>
+                      context.read<ThemeController>().setDark(value),
+                  activeThumbColor: _Pf.forest,
+                  activeTrackColor: _Pf.mintChip,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ---------------- Privacidad ----------------
 
   Widget _privacyCard() {
@@ -575,9 +681,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Container(
                 width: 36,
                 height: 36,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                     color: _Pf.iconBg, shape: BoxShape.circle),
-                child: const Icon(Icons.lock_outline, size: 17, color: _Pf.forest),
+                child: Icon(Icons.lock_outline, size: 17, color: _Pf.forest),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -611,7 +717,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 2),
                   child: Icon(Icons.shield_outlined, size: 16, color: _Pf.forest),
                 ),
@@ -643,7 +749,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.logout, size: 16, color: _Pf.forest),
+              Icon(Icons.logout, size: 16, color: _Pf.forest),
               const SizedBox(width: 8),
               Text('Cerrar sesión',
                   style: _tx(15, w: FontWeight.w600, c: _Pf.forest)),
@@ -875,7 +981,7 @@ class _ContactSheetState extends State<_ContactSheet> {
                     ActionChip(
                       label: Text(s, style: _tx(12, c: _Pf.forest)),
                       backgroundColor: _Pf.cream,
-                      side: const BorderSide(color: _Pf.line),
+                      side: BorderSide(color: _Pf.line),
                       onPressed: () => setState(() => _relation.text = s),
                     ),
                 ],
@@ -923,7 +1029,7 @@ class _Card extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _Pf.card,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(

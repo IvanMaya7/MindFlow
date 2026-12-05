@@ -1,35 +1,51 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/app_theme.dart';
 import '../core/formatters.dart';
 import '../data/odphp_service.dart';
 import '../data/resource.dart';
+import '../providers/theme_controller.dart';
 
 class _D {
-  static const bg = Color(0xFFF4EBDD);
-  static const ink = Color(0xFF1A2421);
-  static const body = Color(0xFF263B30);
-  static const muted = Color(0xFF566A60);
-  static const muted2 = Color(0xFF556F60);
-  static const forest = Color(0xFF1E3A2B);
-  static const accent = Color(0xFF3B6E51);
-  static const border = Color(0xFFD1E2D6);
-  static const mint = Color(0xFFE4F0E7);
-  static const sageRing = Color(0xFFC9DCCF);
+  static bool get _dark => ThemeController.instance.isDark;
+
+  static Color get bg =>
+      _dark ? AppColors.darkBg : const Color(0xFFF4EBDD);
+  static Color get ink =>
+      _dark ? AppColors.darkInk : const Color(0xFF1A2421);
+  static Color get body =>
+      _dark ? AppColors.darkBody : const Color(0xFF263B30);
+  static Color get muted =>
+      _dark ? AppColors.darkMuted : const Color(0xFF566A60);
+  static Color get muted2 =>
+      _dark ? AppColors.darkMuted2 : const Color(0xFF556F60);
+  static Color get forest =>
+      _dark ? AppColors.darkForest : const Color(0xFF1E3A2B);
+  static Color get accent =>
+      _dark ? AppColors.darkAccent : const Color(0xFF3B6E51);
+  static Color get border =>
+      _dark ? AppColors.darkBorder : const Color(0xFFD1E2D6);
+  static Color get mint =>
+      _dark ? AppColors.darkMint : const Color(0xFFE4F0E7);
+  static Color get sageRing =>
+      _dark ? const Color(0xFF3C5749) : const Color(0xFFC9DCCF);
+  static Color get card => _dark ? AppColors.darkCard : Colors.white;
 }
 
 TextStyle _head(
   double size, {
   FontWeight w = FontWeight.w800,
-  Color c = _D.ink,
+  Color? c,
   double? ls,
   double? h,
 }) => GoogleFonts.nunitoSans(
   fontSize: size,
   fontWeight: w,
-  color: c,
+  color: c ?? _D.ink,
   letterSpacing: ls,
   height: h,
 );
@@ -37,13 +53,13 @@ TextStyle _head(
 TextStyle _body(
   double size, {
   FontWeight w = FontWeight.w400,
-  Color c = _D.muted,
+  Color? c,
   double? ls,
   double? h,
 }) => GoogleFonts.inter(
   fontSize: size,
   fontWeight: w,
-  color: c,
+  color: c ?? _D.muted,
   letterSpacing: ls,
   height: h,
 );
@@ -109,6 +125,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<ThemeController>();
     final r = widget.resource;
     final paragraphs = (r.isReadable ? r.content! : r.description)
         .split(RegExp(r'\n\s*\n'))
@@ -127,7 +144,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
         toolbarHeight: 64,
         titleSpacing: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, size: 22, color: _D.ink),
+          icon: Icon(Icons.arrow_back, size: 22, color: _D.ink),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Column(
@@ -240,7 +257,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: _D.card,
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
@@ -259,11 +276,11 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                             Container(
                               width: 32,
                               height: 32,
-                              decoration: const BoxDecoration(
+                              decoration: BoxDecoration(
                                 color: _D.mint,
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.self_improvement,
                                 size: 17,
                                 color: _D.forest,
@@ -338,7 +355,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
   Widget _sourceCard(Resource resource) {
     final logo = resource.sourceLogoUrl;
     return Material(
-      color: Colors.white,
+      color: _D.card,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
@@ -360,7 +377,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                     fit: BoxFit.contain,
                     alignment: Alignment.centerLeft,
                     placeholderBuilder: (_) => const SizedBox.shrink(),
-                    errorBuilder: (_, _, _) => const Icon(
+                    errorBuilder: (_, _, _) => Icon(
                       Icons.health_and_safety_outlined,
                       size: 18,
                       color: _D.accent,
@@ -368,7 +385,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                   ),
                 )
               else
-                const Icon(
+                Icon(
                   Icons.health_and_safety_outlined,
                   size: 18,
                   color: _D.accent,
@@ -392,7 +409,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
                   ],
                 ),
               ),
-              const Icon(Icons.open_in_new, size: 15, color: _D.accent),
+              Icon(Icons.open_in_new, size: 15, color: _D.accent),
             ],
           ),
         ),
@@ -449,7 +466,7 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
     IconData? icon,
   }) {
     return Material(
-      color: Colors.white,
+      color: _D.card,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -505,6 +522,7 @@ class _GuideSessionSheetState extends State<_GuideSessionSheet>
 
   @override
   Widget build(BuildContext context) {
+    context.watch<ThemeController>();
     final r = widget.resource;
     return SafeArea(
       child: Padding(
@@ -629,7 +647,7 @@ class _GuideSessionSheetState extends State<_GuideSessionSheet>
             SizedBox(
               width: double.infinity,
               child: Material(
-                color: Colors.white,
+                color: _D.card,
                 borderRadius: BorderRadius.circular(12),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(12),
