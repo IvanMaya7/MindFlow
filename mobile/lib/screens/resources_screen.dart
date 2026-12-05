@@ -1,11 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../core/formatters.dart';
+import '../data/auth_service.dart' show ApiException;
+import '../data/journal_entry.dart';
+import '../data/journal_service.dart';
+import '../data/odphp_service.dart';
+import '../data/recommendation_engine.dart';
 import '../data/resource.dart';
 import '../data/resource_service.dart';
-import '../providers/auth_provider.dart';
+import '../data/journal_cooldown.dart';
 import 'diary_screen.dart';
+import 'profile_screen.dart';
 import 'resource_detail_screen.dart';
 
 // Paleta y tipografía tomadas de la pantalla de Inicio / Diario.
@@ -24,21 +32,33 @@ class _R {
   static const avatar = Color(0xFF4D6453);
 }
 
-TextStyle _head(double size,
-        {FontWeight w = FontWeight.w800,
-        Color c = _R.ink,
-        double? ls,
-        double? h}) =>
-    GoogleFonts.nunitoSans(
-        fontSize: size, fontWeight: w, color: c, letterSpacing: ls, height: h);
+TextStyle _head(
+  double size, {
+  FontWeight w = FontWeight.w800,
+  Color c = _R.ink,
+  double? ls,
+  double? h,
+}) => GoogleFonts.nunitoSans(
+  fontSize: size,
+  fontWeight: w,
+  color: c,
+  letterSpacing: ls,
+  height: h,
+);
 
-TextStyle _body(double size,
-        {FontWeight w = FontWeight.w400,
-        Color c = _R.muted,
-        double? ls,
-        double? h}) =>
-    GoogleFonts.inter(
-        fontSize: size, fontWeight: w, color: c, letterSpacing: ls, height: h);
+TextStyle _body(
+  double size, {
+  FontWeight w = FontWeight.w400,
+  Color c = _R.muted,
+  double? ls,
+  double? h,
+}) => GoogleFonts.inter(
+  fontSize: size,
+  fontWeight: w,
+  color: c,
+  letterSpacing: ls,
+  height: h,
+);
 
 class ResourcesScreen extends StatefulWidget {
   const ResourcesScreen({super.key});
@@ -49,11 +69,17 @@ class ResourcesScreen extends StatefulWidget {
 
 class _ResourcesScreenState extends State<ResourcesScreen> {
   final _service = ResourceService();
+  final _odphp = OdphpService();
   final _search = TextEditingController();
 
   List<Resource> _resources = const [];
+  List<Resource> _clinicalArticles = const [];
   Set<String> _saved = <String>{};
+  JournalEntry? _latestEntry;
   bool _loading = true;
+  bool _clinicalLoading = true;
+  bool _clinicalFromApi = false;
+  bool _journalLoaded = false;
   String _query = '';
   String _category = 'Todos';
 
@@ -73,6 +99,9 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     if (showSpinner) setState(() => _loading = true);
     final resourcesFuture = _service.fetchResources();
     final savedFuture = _service.loadSavedIds();
+    final clinicalFuture = _odphp.fetchMentalHealthArticles();
+    final journalFuture = _loadLatestEntry();
+
     final resources = await resourcesFuture;
     final saved = await savedFuture;
     if (!mounted) return;
@@ -80,44 +109,82 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
       _resources = resources;
       _saved = saved;
       _loading = false;
+      if (_clinicalArticles.isEmpty) _clinicalLoading = true;
     });
+
+    final clinical = await clinicalFuture;
+    if (!mounted) return;
+    setState(() {
+      if (clinical.isNotEmpty) {
+        _clinicalArticles = clinical;
+        _clinicalFromApi = true;
+      }
+      _clinicalLoading = false;
+    });
+
+    final latestEntry = await journalFuture;
+    if (!mounted) return;
+    setState(() {
+      _latestEntry = latestEntry;
+      _journalLoaded = true;
+    });
+  }
+
+  Future<JournalEntry?> _loadLatestEntry() async {
+    try {
+      final entries = await JournalService()
+          .listEntries(limit: 1)
+          .timeout(const Duration(seconds: 4));
+      return entries.isEmpty ? null : entries.first;
+    } catch (e) {
+      debugPrint('RECURSOS -> no se pudo cargar el último registro: $e');
+      return null;
+    }
   }
 
   // ---------------- Derivados del catálogo ----------------
 
   Resource? get _recommended {
-    for (final r in _resources) {
-      if (r.featured && !r.isArticle) return r;
-    }
-    for (final kind in [
-      ResourceKind.guide,
-      ResourceKind.exercise,
-      ResourceKind.audio,
-    ]) {
-      for (final r in _resources) {
-        if (r.kind == kind) return r;
-      }
-    }
-    return _resources.isEmpty ? null : _resources.first;
+    if (!_journalLoaded) return null;
+    return RecommendationEngine.recommend(
+      entry: _latestEntry,
+      articles: _articles,
+    );
   }
 
-  List<Resource> get _tools => _resources
-      .where((r) => r.kind == ResourceKind.exercise || r.kind == ResourceKind.audio)
-      .take(3)
-      .toList();
+  List<Resource> get _tools =>
+      _resources.where((r) => r.kind == ResourceKind.exercise).take(3).toList();
 
-  List<Resource> get _articles =>
-      _resources.where((r) => r.isArticle).toList();
+  List<Resource> get _articles {
+    if (_clinicalArticles.isNotEmpty) return _clinicalArticles;
+    if (_clinicalLoading) return const [];
+    return _resources.where((r) => r.isArticle).toList();
+  }
+
+  /// Artículos locales + clínicos, para que los guardados sigan disponibles
+  /// aunque la fuente remota cambie.
+  List<Resource> get _allArticles {
+    final byId = <String, Resource>{};
+    for (final r in _clinicalArticles) {
+      byId[r.id] = r;
+    }
+    for (final r in _resources.where((r) => r.isArticle)) {
+      byId[r.id] = r;
+    }
+    return byId.values.toList();
+  }
 
   List<String> get _categories {
     const preferred = [
+      'Depresión',
       'Ansiedad & Pánico',
-      'Respiración',
+      'Estrés',
       'Sueño & Descanso',
       'Vínculos',
-      'Estrés',
+      'Consumo de sustancias',
+      'Salud mental',
     ];
-    final present = _resources.map((r) => r.category).toSet();
+    final present = _articles.map((r) => r.category).toSet();
     return [
       'Todos',
       ...preferred.where(present.contains),
@@ -130,24 +197,41 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     return _articles.where((r) {
       if (_category != 'Todos' && r.category != _category) return false;
       if (q.isEmpty) return true;
-      final haystack = '${r.title} ${r.description} ${r.category} '
-              '${r.author ?? ''} ${r.tags.join(' ')}'
-          .toLowerCase();
+      final haystack =
+          '${r.title} ${r.description} ${r.category} '
+                  '${r.author ?? ''} ${r.tags.join(' ')}'
+              .toLowerCase();
       return haystack.contains(q);
     }).toList();
   }
 
   List<Resource> get _savedArticles =>
-      _articles.where((r) => _saved.contains(r.id)).toList();
+      _allArticles.where((r) => _saved.contains(r.id)).toList();
 
   // ---------------- Acciones ----------------
 
-  void _soon() {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Próximamente')));
+  void _openProgress() {
+    Navigator.of(context).pop('progress');
   }
 
-  Future<void> _openDiary() async {
+  void _openHelp() {
+    Navigator.of(context).pop('help');
+  }
+
+
+    Future<void> _openDiary() async {
+    // Si ya registró hoy, avisamos (confirmación, espera o tope) antes de abrir el diario
+    var stats = JournalStats([]);
+    try {
+      stats = JournalStats(await JournalService().listEntries());
+    } on ApiException {
+      // Si falla la consulta, lo dejamos pasar; el servidor igual valida las reglas.
+    }
+    if (!mounted) return;
+
+    final go = await confirmNewEntry(context, stats);
+    if (go != true || !mounted) return;
+
     await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => const DiaryScreen()),
     );
@@ -157,6 +241,19 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
   void _goHome() {
     if (Navigator.of(context).canPop()) Navigator.of(context).pop();
   }
+
+  Future<void> _openExternal(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo abrir el enlace')),
+      );
+    }
+  }
+
+  Future<void> _openOdphpSite() => _openExternal(OdphpService.siteUrl);
 
   Future<void> _toggleSaved(Resource r) async {
     final isSaved = _saved.contains(r.id);
@@ -171,9 +268,11 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(isSaved
-            ? 'Artículo quitado de guardados'
-            : 'Artículo guardado para leer después'),
+        content: Text(
+          isSaved
+              ? 'Artículo quitado de guardados'
+              : 'Artículo guardado para leer después',
+        ),
       ),
     );
   }
@@ -202,39 +301,8 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
   }
 
   void _openProfile() {
-    final user = context.read<AuthProvider>().user;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: _R.bg,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(user?.displayName ?? '', style: _head(18)),
-              const SizedBox(height: 2),
-              Text(user?.email ?? '', style: _body(13)),
-              const SizedBox(height: 12),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.logout, color: _R.forest),
-                title: Text('Cerrar sesión',
-                    style: _body(14, w: FontWeight.w600, c: _R.forest)),
-                onTap: () {
-                  Navigator.of(sheetCtx).pop();
-                  context.read<AuthProvider>().logout();
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const ProfileScreen()));
   }
 
   void _showSaved() {
@@ -325,13 +393,17 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(r.title,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: _body(13,
-                                              w: FontWeight.w700,
-                                              c: _R.ink,
-                                              h: 1.35)),
+                                      Text(
+                                        r.title,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: _body(
+                                          13,
+                                          w: FontWeight.w700,
+                                          c: _R.ink,
+                                          h: 1.35,
+                                        ),
+                                      ),
                                       const SizedBox(height: 2),
                                       Text(r.kindLabel, style: _body(11)),
                                     ],
@@ -344,8 +416,11 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                                     _toggleSaved(r);
                                     Navigator.of(sheetCtx).pop();
                                   },
-                                  icon: const Icon(Icons.bookmark_remove_outlined,
-                                      size: 19, color: _R.forest),
+                                  icon: const Icon(
+                                    Icons.bookmark_remove_outlined,
+                                    size: 19,
+                                    color: _R.forest,
+                                  ),
                                 ),
                               ],
                             ),
@@ -356,54 +431,6 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                   ),
                 ),
               ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showHelp() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: _R.bg,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: const BoxDecoration(
-                        color: _R.mint, shape: BoxShape.circle),
-                    child: const Icon(Icons.help_outline,
-                        size: 20, color: _R.forest),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text('Ayuda urgente', style: _head(19)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'El Directorio & SOS conectará esta sección con profesionales de la '
-                'salud mental y líneas de emergencia locales. Si estás en peligro '
-                'inmediato, contacta a los servicios de emergencia de tu país.',
-                style: _body(13, h: 1.6),
-              ),
-              const SizedBox(height: 16),
-              _primaryButton('Entendido',
-                  icon: Icons.check,
-                  onTap: () => Navigator.of(sheetCtx).pop()),
             ],
           ),
         ),
@@ -427,9 +454,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.only(top: 120),
                 children: const [
-                  Center(
-                    child: CircularProgressIndicator(color: _R.forest),
-                  ),
+                  Center(child: CircularProgressIndicator(color: _R.forest)),
                 ],
               )
             : SingleChildScrollView(
@@ -453,7 +478,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                         ],
                         _readingsCard(),
                         const SizedBox(height: 16),
-                        _safetyCard(),
+                        _helpCard(),
                       ],
                     ),
                   ),
@@ -474,7 +499,9 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
       toolbarHeight: 64,
       titleSpacing: 16,
       automaticallyImplyLeading: false,
-      shape: Border(bottom: BorderSide(color: _R.border.withValues(alpha: 0.6))),
+      shape: Border(
+        bottom: BorderSide(color: _R.border.withValues(alpha: 0.6)),
+      ),
       title: Row(
         children: [
           Container(
@@ -492,9 +519,11 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('MINDFLOW · BIOMETRÍA',
-                    overflow: TextOverflow.ellipsis,
-                    style: _body(10, w: FontWeight.w700, c: _R.muted2, ls: 1)),
+                Text(
+                  'MINDFLOW · BIOMETRÍA',
+                  overflow: TextOverflow.ellipsis,
+                  style: _body(10, w: FontWeight.w700, c: _R.muted2, ls: 1),
+                ),
                 Text('Recursos', style: _head(16, c: _R.forest)),
               ],
             ),
@@ -515,12 +544,16 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
               Container(
                 width: 8,
                 height: 8,
-                decoration:
-                    const BoxDecoration(color: _R.green, shape: BoxShape.circle),
+                decoration: const BoxDecoration(
+                  color: _R.green,
+                  shape: BoxShape.circle,
+                ),
               ),
               const SizedBox(width: 6),
-              Text('Sincronizado',
-                  style: _body(11, w: FontWeight.w600, c: _R.forest)),
+              Text(
+                'Sincronizado',
+                style: _body(11, w: FontWeight.w600, c: _R.forest),
+              ),
             ],
           ),
         ),
@@ -557,10 +590,18 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               _navItem(Icons.menu_book_outlined, 'Diario', onTap: _openDiary),
-              _navItem(Icons.show_chart, 'Progreso', onTap: _soon),
+              _navItem(Icons.show_chart, 'Progreso', onTap: _openProgress),
               _navItem(Icons.eco, 'Inicio', onTap: _goHome),
-              _navItem(Icons.local_florist_outlined, 'Recursos', selected: true),
-              _navItem(Icons.volunteer_activism_outlined, 'Ayuda', onTap: _soon),
+              _navItem(
+                Icons.local_florist_outlined,
+                'Recursos',
+                selected: true,
+              ),
+              _navItem(
+                Icons.volunteer_activism_outlined,
+                'Ayuda',
+                onTap: _openHelp,
+              ),
             ],
           ),
         ),
@@ -568,8 +609,12 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     );
   }
 
-  Widget _navItem(IconData icon, String label,
-      {bool selected = false, VoidCallback? onTap}) {
+  Widget _navItem(
+    IconData icon,
+    String label, {
+    bool selected = false,
+    VoidCallback? onTap,
+  }) {
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: selected ? null : onTap,
@@ -584,16 +629,20 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                     width: 32,
                     height: 32,
                     decoration: const BoxDecoration(
-                        color: _R.mint, shape: BoxShape.circle),
+                      color: _R.mint,
+                      shape: BoxShape.circle,
+                    ),
                     child: Icon(icon, size: 18, color: _R.forest),
                   )
                 : Icon(icon, size: 21, color: _R.muted2),
             const SizedBox(height: 2),
             Text(
               label,
-              style: _body(10,
-                  w: selected ? FontWeight.w700 : FontWeight.w500,
-                  c: selected ? _R.forest : _R.muted2),
+              style: _body(
+                10,
+                w: selected ? FontWeight.w700 : FontWeight.w500,
+                c: selected ? _R.forest : _R.muted2,
+              ),
             ),
           ],
         ),
@@ -616,14 +665,15 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
             ),
             const SizedBox(width: 7),
             Expanded(
-              child: Text('BIBLIOTECA PSICOEDUCATIVA & AUTOCUIDADO',
-                  style: _body(11, w: FontWeight.w800, c: _R.ink, ls: 0.45)),
+              child: Text(
+                'BIBLIOTECA PSICOEDUCATIVA & AUTOCUIDADO',
+                style: _body(11, w: FontWeight.w800, c: _R.ink, ls: 0.45),
+              ),
             ),
           ],
         ),
         const SizedBox(height: 8),
-        Text('Recursos & Psicoeducación',
-            style: _head(26, ls: -0.65, h: 1.25)),
+        Text('Recursos & Psicoeducación', style: _head(26, ls: -0.65, h: 1.25)),
         const SizedBox(height: 6),
         Text(
           'Artículos clínicos, guías de respiración y ejercicios adaptados a tus '
@@ -635,14 +685,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
   }
 
   Widget _recommendedCard(Resource r) {
-    final focus = r.tags.any((t) => t.contains('somatic'))
-        ? 'Enfoque Somático'
-        : r.tags.any((t) => t.contains('respira'))
-            ? 'Respiración consciente'
-            : 'Práctica guiada';
-    final hasAudio =
-        r.audioUrl != null || r.tags.any((t) => t.contains('audio'));
-
+    final entry = _latestEntry;
     return _Card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -657,12 +700,24 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Recomendación de hoy • Basado en tus registros de estrés',
+                  entry != null
+                      ? 'Recomendación de hoy • Basado en tu último registro'
+                      : 'Recomendación de hoy • Lectura para ti',
                   style: _body(11.5, w: FontWeight.w600, c: _R.ink, h: 1.45),
                 ),
               ),
             ],
           ),
+          if (entry != null) ...[
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.only(left: 26),
+              child: Text(
+                'Según tu último registro: ${_entrySummary(entry)}',
+                style: _body(10.5, c: _R.muted2, h: 1.45),
+              ),
+            ),
+          ],
           const SizedBox(height: 13),
           Text(r.title, style: _head(21, ls: -0.4, h: 1.3)),
           const SizedBox(height: 8),
@@ -674,8 +729,10 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
             children: [
               const Icon(Icons.schedule, size: 16, color: _R.accent),
               const SizedBox(width: 7),
-              Text('${r.readMinutes} min de lectura',
-                  style: _body(12.5, w: FontWeight.w600, c: _R.ink)),
+              Text(
+                '${r.readMinutes} min de lectura',
+                style: _body(12.5, w: FontWeight.w600, c: _R.ink),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -683,19 +740,79 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
             spacing: 20,
             runSpacing: 8,
             children: [
-              _meta(Icons.accessibility_new, focus),
-              if (hasAudio) _meta(Icons.headphones, 'Audio guiado'),
+              _meta(Icons.local_offer_outlined, r.category),
+              if (r.lastUpdated != null)
+                _meta(
+                  Icons.update,
+                  'Actualizado ${formatShortDateEs(r.lastUpdated!)}',
+                ),
             ],
           ),
           const SizedBox(height: 18),
           _primaryButton(
-            'Iniciar Guía Interactiva',
+            'Leer artículo',
             icon: Icons.arrow_forward,
             onTap: () => _openDetail(r),
           ),
         ],
       ),
     );
+  }
+
+  String _entrySummary(JournalEntry entry) {
+    final parts = <String>[_emotionLabel(entry.primaryEmotion)];
+    if (entry.stressLevel != null) {
+      parts.add('Estrés ${entry.stressLevel}/10');
+    }
+    if (entry.sleepHours != null) {
+      parts.add('Sueño ${entry.sleepHours} h');
+    }
+    if (entry.energyLevel != null) {
+      parts.add('Energía ${entry.energyLevel}/10');
+    }
+    if (entry.tags.isNotEmpty) {
+      parts.addAll(entry.tags.take(2).map(_tagLabel));
+    }
+    return parts.join(' • ');
+  }
+
+  String _tagLabel(String key) {
+    const labels = {
+      'trabajo': 'Trabajo',
+      'familia': 'Familia',
+      'descanso': 'Descanso',
+      'salud': 'Salud',
+      'vinculos': 'Vínculos',
+      'clima': 'Clima',
+      'alimentacion': 'Alimentación',
+      'estudios': 'Estudios',
+    };
+    final label = labels[key];
+    if (label != null) return '#$label';
+    final text = key.trim();
+    if (text.isEmpty) return '#Otro';
+    return '#${text[0].toUpperCase()}${text.substring(1)}';
+  }
+
+  String _emotionLabel(String key) {
+    switch (key) {
+      case 'calma':
+        return 'En calma';
+      case 'esperanzado':
+        return 'Esperanzado';
+      case 'cansado':
+        return 'Cansado';
+      case 'ansioso':
+        return 'Ansioso';
+      case 'triste':
+        return 'Triste / Sensible';
+      case 'agradecido':
+        return 'Agradecido';
+      default:
+        final text = key.trim();
+        if (text.isEmpty) return 'Sin emoción';
+        return text[0].toUpperCase() + text.substring(1);
+    }
   }
 
   Widget _heroImage(Resource r) {
@@ -746,8 +863,12 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                       caption,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: _body(11.5,
-                          w: FontWeight.w600, c: Colors.white, h: 1.3),
+                      style: _body(
+                        11.5,
+                        w: FontWeight.w600,
+                        c: Colors.white,
+                        h: 1.3,
+                      ),
                     ),
                   ),
                 ],
@@ -765,7 +886,10 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
       children: [
         Icon(icon, size: 15, color: _R.ink),
         const SizedBox(width: 6),
-        Text(label, style: _body(12, w: FontWeight.w500, c: _R.ink)),
+        Text(
+          label,
+          style: _body(12, w: FontWeight.w500, c: _R.ink),
+        ),
       ],
     );
   }
@@ -780,8 +904,10 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
             children: [
               const Icon(Icons.graphic_eq, size: 15, color: _R.accent),
               const SizedBox(width: 6),
-              Text('Contención Inmediata',
-                  style: _body(11, w: FontWeight.w800, c: _R.ink, ls: 0.4)),
+              Text(
+                'Contención Inmediata',
+                style: _body(11, w: FontWeight.w800, c: _R.ink, ls: 0.4),
+              ),
             ],
           ),
           const SizedBox(height: 9),
@@ -816,7 +942,10 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
         Container(
           width: 46,
           height: 46,
-          decoration: const BoxDecoration(color: _R.mint, shape: BoxShape.circle),
+          decoration: const BoxDecoration(
+            color: _R.mint,
+            shape: BoxShape.circle,
+          ),
           child: Icon(
             r.kind == ResourceKind.audio
                 ? Icons.nightlight_outlined
@@ -842,8 +971,11 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     );
   }
 
-  Widget _compactButton(String label,
-      {IconData? icon, required VoidCallback onTap}) {
+  Widget _compactButton(
+    String label, {
+    IconData? icon,
+    required VoidCallback onTap,
+  }) {
     return Material(
       color: _R.forest,
       borderRadius: BorderRadius.circular(10),
@@ -859,8 +991,10 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                 Icon(icon, size: 15, color: Colors.white),
                 const SizedBox(width: 3),
               ],
-              Text(label,
-                  style: _body(12.5, w: FontWeight.w700, c: Colors.white)),
+              Text(
+                label,
+                style: _body(12.5, w: FontWeight.w700, c: Colors.white),
+              ),
             ],
           ),
         ),
@@ -874,34 +1008,23 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('EVIDENCIA & SALUD MENTAL',
-                        style: _body(11,
-                            w: FontWeight.w800, c: _R.ink, ls: 0.4)),
-                    const SizedBox(height: 3),
-                    Text('Lecturas Clínicas', style: _head(19, h: 1.3)),
-                  ],
-                ),
+              Text(
+                'EVIDENCIA & SALUD MENTAL',
+                style: _body(11, w: FontWeight.w800, c: _R.ink, ls: 0.4),
               ),
-              const SizedBox(width: 8),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.verified, size: 16, color: _R.accent),
-                  const SizedBox(width: 5),
-                  Text('Revisión Médica',
-                      style: _body(11, w: FontWeight.w600, c: _R.ink)),
-                ],
-              ),
+              const SizedBox(height: 3),
+              Text('Lecturas Clínicas', style: _head(19, h: 1.3)),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
+          if (_clinicalFromApi) ...[
+            _odphpAttribution(),
+            const SizedBox(height: 12),
+          ] else
+            const SizedBox(height: 2),
           TextField(
             controller: _search,
             onChanged: (value) => setState(() => _query = value),
@@ -911,21 +1034,27 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
               hintText: 'Buscar por técnica, emoción o síntoma',
               hintStyle: _body(13, c: _R.muted),
               prefixIcon: const Icon(Icons.search, size: 20, color: _R.muted),
-              prefixIconConstraints:
-                  const BoxConstraints(minWidth: 42, minHeight: 20),
+              prefixIconConstraints: const BoxConstraints(
+                minWidth: 42,
+                minHeight: 20,
+              ),
               filled: true,
               fillColor: _R.input,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 14,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide:
-                    BorderSide(color: _R.border.withValues(alpha: 0.55)),
+                borderSide: BorderSide(
+                  color: _R.border.withValues(alpha: 0.55),
+                ),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide:
-                    BorderSide(color: _R.border.withValues(alpha: 0.55)),
+                borderSide: BorderSide(
+                  color: _R.border.withValues(alpha: 0.55),
+                ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
@@ -944,7 +1073,29 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          if (articles.isEmpty)
+          if (_clinicalLoading && _clinicalArticles.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Column(
+                children: [
+                  const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: _R.accent,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Cargando lecturas de MyHealthfinder…',
+                    textAlign: TextAlign.center,
+                    style: _body(12.5, h: 1.5),
+                  ),
+                ],
+              ),
+            )
+          else if (articles.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 18),
               child: Column(
@@ -959,14 +1110,62 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                 ],
               ),
             )
-          else
+          else ...[
+            if (!_clinicalFromApi) ...[
+              Text(
+                'No se pudo conectar con MyHealthfinder. Mostrando lecturas locales.',
+                style: _body(11, c: _R.muted2, h: 1.45),
+              ),
+              const SizedBox(height: 10),
+            ],
             for (var i = 0; i < articles.length; i++) ...[
               if (i > 0) const SizedBox(height: 14),
               _articleRow(articles[i]),
             ],
+          ],
           const SizedBox(height: 8),
           _savedFooter(),
         ],
+      ),
+    );
+  }
+
+  Widget _odphpAttribution() {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: _openOdphpSite,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 154,
+                height: 20,
+                child: SvgPicture.network(
+                  OdphpService.logoUrl,
+                  fit: BoxFit.contain,
+                  alignment: Alignment.centerLeft,
+                  placeholderBuilder: (_) => const SizedBox.shrink(),
+                  errorBuilder: (_, _, _) => const Icon(
+                    Icons.health_and_safety_outlined,
+                    size: 18,
+                    color: _R.accent,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Fuente oficial · ODPHP',
+                  style: _body(10.5, w: FontWeight.w600, c: _R.muted2),
+                ),
+              ),
+              const Icon(Icons.open_in_new, size: 14, color: _R.accent),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -988,8 +1187,11 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
         child: Center(
           child: Text(
             label,
-            style: _body(13,
-                w: FontWeight.w600, c: selected ? Colors.white : _R.ink),
+            style: _body(
+              13,
+              w: FontWeight.w600,
+              c: selected ? Colors.white : _R.ink,
+            ),
           ),
         ),
       ),
@@ -998,8 +1200,10 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
 
   Widget _articleRow(Resource r) {
     final saved = _saved.contains(r.id);
-    final byline = [
+    final meta = [
       if (r.author != null && r.author!.trim().isNotEmpty) r.author!,
+      if (r.lastUpdated != null)
+        'Actualizado ${formatShortDateEs(r.lastUpdated!)}',
       '${r.readMinutes} min',
     ].join(' • ');
 
@@ -1029,14 +1233,30 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(byline, style: _body(11, w: FontWeight.w500, c: _R.muted2)),
-                    const SizedBox(height: 4),
+                    Text(
+                      r.category,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _body(
+                        10.5,
+                        w: FontWeight.w700,
+                        c: _R.forest,
+                        ls: 0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      meta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _body(10.5, w: FontWeight.w500, c: _R.muted2),
+                    ),
+                    const SizedBox(height: 5),
                     Text(
                       r.title,
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
-                      style: _body(14,
-                          w: FontWeight.w700, c: _R.ink, h: 1.35),
+                      style: _body(14, w: FontWeight.w700, c: _R.ink, h: 1.35),
                     ),
                   ],
                 ),
@@ -1085,82 +1305,52 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     );
   }
 
-  Widget _safetyCard() {
+  Widget _helpCard() {
     return _Card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration:
-                    const BoxDecoration(color: _R.mint, shape: BoxShape.circle),
-                child: const Icon(Icons.shield_outlined,
-                    size: 20, color: _R.forest),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Espacio Seguro y Avalado',
-                        style: _head(17, w: FontWeight.w800, h: 1.3)),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Todo el material está avalado por profesionales de la salud '
-                      'mental según lineamientos de psicoeducación clínica. Estos '
-                      'ejercicios complementan tu bienestar, pero no sustituyen el '
-                      'acompañamiento psicoterapéutico.',
-                      style: _body(13, h: 1.6, c: _R.body),
-                    ),
-                  ],
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: _openHelp,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: const BoxDecoration(
+                    color: _R.mint,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.help_outline,
+                    size: 18,
+                    color: _R.forest,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: _showHelp,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: const BoxDecoration(
-                          color: _R.mint, shape: BoxShape.circle),
-                      child: const Icon(Icons.help_outline,
-                          size: 18, color: _R.forest),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        '¿Necesitas ayuda urgente? Ir a Directorio & SOS',
-                        style: _body(14,
-                            w: FontWeight.w700, c: _R.ink, h: 1.4),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    const Icon(Icons.arrow_forward, size: 18, color: _R.ink),
-                  ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    '¿Necesitas ayuda urgente? Ir a Directorio & SOS',
+                    style: _body(14, w: FontWeight.w700, c: _R.ink, h: 1.4),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                const Icon(Icons.arrow_forward, size: 18, color: _R.ink),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _primaryButton(String label,
-      {required VoidCallback onTap, IconData? icon}) {
+  Widget _primaryButton(
+    String label, {
+    required VoidCallback onTap,
+    IconData? icon,
+  }) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -1184,7 +1374,10 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(label, style: _body(15, w: FontWeight.w600, c: _R.bg)),
+                Text(
+                  label,
+                  style: _body(15, w: FontWeight.w600, c: _R.bg),
+                ),
                 if (icon != null) ...[
                   const SizedBox(width: 8),
                   Icon(icon, size: 17, color: _R.bg),
@@ -1254,9 +1447,7 @@ class _RemoteImage extends StatelessWidget {
           colors: [Color(0xFFE9F1EA), Color(0xFFC9DCCF)],
         ),
       ),
-      child: Center(
-        child: Icon(fallbackIcon, size: 26, color: _R.accent),
-      ),
+      child: Center(child: Icon(fallbackIcon, size: 26, color: _R.accent)),
     );
 
     if (url == null || url!.trim().isEmpty) return fallback;

@@ -65,6 +65,19 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+    /// Vuelve a pedir tus datos al servidor (por ejemplo, tras cambiar tu nombre)
+  /// y avisa a todas las pantallas que muestran al usuario.
+  Future<void> refreshUser() async {
+    final token = await _storage.read(key: _tokenKey);
+    if (token == null) return;
+    try {
+      user = await _service.me(token);
+      notifyListeners();
+    } catch (_) {
+      // Si falla, nos quedamos con los datos que ya teníamos.
+    }
+  }
+
   void clearError() {
     error = null;
     notifyListeners();

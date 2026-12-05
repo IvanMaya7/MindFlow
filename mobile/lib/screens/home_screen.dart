@@ -1,11 +1,17 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../data/auth_service.dart' show ApiException;
+import '../data/analysis_service.dart';
 import '../data/journal_service.dart';
 import '../data/journal_entry.dart';
+import '../data/journal_cooldown.dart';
 import 'diary_screen.dart';
+import 'help_screen.dart';
+import 'profile_screen.dart';
+import 'progress_screen.dart';
 import 'resources_screen.dart';
 
 // Paleta de la pantalla de inicio (tomada del diseño en Figma)
@@ -52,21 +58,43 @@ class _HomeScreenState extends State<HomeScreen> {
 
   JournalStats _stats = JournalStats([]);
   bool _loadingStats = true;
+  WeekAnalysis? _analysis;
+  Timer? _tick;
 
   @override
   void initState() {
     super.initState();
     _loadStats();
+    // Refresca "Disponible en X min" y el cambio de día sin tocar nada
+    _tick = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadStats() async {
     try {
       final entries = await _journal.listEntries();
       if (mounted) setState(() => _stats = JournalStats(entries));
+      unawaited(_loadAnalysis()); // sin bloquear: el Inicio ya se ve con los datos
     } on ApiException {
       // Si falla, el Inicio se queda con lo que tenía; no es motivo para un error en pantalla.
     } finally {
       if (mounted) setState(() => _loadingStats = false);
+    }
+  }
+
+  Future<void> _loadAnalysis() async {
+    try {
+      final a = await AnalysisService().week();
+      if (mounted) setState(() => _analysis = a);
+    } on ApiException {
+      // Sin análisis de IA, el Inicio usa la observación por reglas de siempre.
     }
   }
 
@@ -84,42 +112,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openDiary() async {
-    if (_limitReached) {
-      _showLimit();
-      return;
-    }
-
-    // Si ya registró hoy, avisamos y preguntamos antes de abrir otro.
-    final count = _stats.todayCount;
-    if (count >= 1) {
-      final goOn = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: _C.bg,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Text('Ya registraste hoy', style: _head(18)),
-          content: Text(
-            count == 1
-                ? 'Hoy ya escribiste un registro. ¿Quieres añadir otro?'
-                : 'Hoy ya llevas $count de ${JournalStats.dailyLimit} registros. ¿Quieres añadir otro?',
-            style: _body(14, c: _C.body, h: 1.5),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('Ahora no', style: _body(14, w: FontWeight.w600)),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              style: FilledButton.styleFrom(backgroundColor: _C.forest),
-              child: Text('Sí, añadir otro',
-                  style: _body(14, w: FontWeight.w700, c: Colors.white)),
-            ),
-          ],
-        ),
-      );
-      if (goOn != true || !mounted) return;
-    }
+    // Si ya registró hoy, avisamos (confirmación, espera o tope) antes de abrir el diario
+    final go = await confirmNewEntry(context, _stats);
+    if (go != true || !mounted) return;
 
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => const DiaryScreen()),
@@ -127,15 +122,40 @@ class _HomeScreenState extends State<HomeScreen> {
     if (saved == true) _loadStats();
   }
 
+  Future<void> _openProgress() async {
+    final r = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => ProgressScreen(entries: _stats.entries)),
+    );
+    // Si en Progreso tocó otra pestaña, aquí la abrimos
+    if (r == 'diary' && mounted) _openDiary();
+    if (r == 'help' && mounted) _openHelp();
+  }
+
+  Future<void> _openHelp() async {
+    final r = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const HelpScreen()),
+    );
+    if (!mounted) return;
+    if (r == 'diary') _openDiary();
+    if (r == 'progress') _openProgress();
+  }
+
   Future<void> _openResources() async {
-    await Navigator.of(context).push(
+    final r = await Navigator.of(context).push<String>(
       MaterialPageRoute(builder: (_) => const ResourcesScreen()),
     );
-    if (mounted) _loadStats();
+    if (!mounted) return;
+    _loadStats();
+    if (r == 'progress') _openProgress();
+    if (r == 'help') _openHelp();
   }
 
   Future<void> _quickSave(int i) async {
     if (_savingMood) return;
+    if (_limitReached) {
+      _showLimit();
+      return;
+    }
     setState(() {
       _mood = i;
       _savingMood = true;
@@ -190,38 +210,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openProfile() {
-    final user = context.read<AuthProvider>().user;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: _C.bg,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(user?.displayName ?? '', style: _head(18)),
-              const SizedBox(height: 2),
-              Text(user?.email ?? '', style: _body(13)),
-              const SizedBox(height: 12),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.logout, color: _C.forest),
-                title: Text('Cerrar sesión',
-                    style: _body(14, w: FontWeight.w600, c: _C.forest)),
-                onTap: () {
-                  Navigator.of(sheetCtx).pop();
-                  context.read<AuthProvider>().logout();
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const ProfileScreen()),
     );
   }
 
@@ -256,6 +246,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 16),
                   _insight(),
                   const SizedBox(height: 16),
+                  if (_analysis?.needsSupport ?? false) ...[
+                    _support(),
+                    const SizedBox(height: 16),
+                  ],
                   _route(),
                   const SizedBox(height: 16),
                   _pause(),
@@ -362,11 +356,11 @@ class _HomeScreenState extends State<HomeScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               _navItem(Icons.menu_book_outlined, 'Diario', onTap: _openDiary),
-              _navItem(Icons.show_chart, 'Progreso'),
+              _navItem(Icons.show_chart, 'Progreso', onTap: _openProgress),
               _navItem(Icons.eco, 'Inicio', selected: true),
               _navItem(Icons.local_florist_outlined, 'Recursos',
                   onTap: _openResources),
-              _navItem(Icons.volunteer_activism_outlined, 'Ayuda'),
+              _navItem(Icons.volunteer_activism_outlined, 'Ayuda', onTap: _openHelp),
             ],
           ),
         ),
@@ -450,56 +444,82 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _quickMood() {
+    // Si hoy ya hay un registro, el toque rápido se oculta hasta mañana
+    final quickDone = _stats.todayCount >= 1;
+    final wait = _stats.cooldownLeft;
+    final waiting = wait > Duration.zero;
+    final blocked = _limitReached || waiting;
+    final label = _limitReached
+        ? 'Límite diario alcanzado (${JournalStats.dailyLimit}/${JournalStats.dailyLimit})'
+        : waiting
+            ? 'Disponible en ${cooldownText(wait)}'
+            : 'Registro Completo & Diario';
+
     return _Card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Row(
-                  children: [
-                    const Icon(Icons.sentiment_satisfied_alt_outlined,
-                        size: 16, color: _C.forest),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text('¿Cómo te sientes justo ahora?',
-                          overflow: TextOverflow.ellipsis,
-                          style: _head(15, w: FontWeight.w700)),
-                    ),
-                  ],
+          if (!quickDone) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Row(
+                    children: [
+                      const Icon(Icons.sentiment_satisfied_alt_outlined,
+                          size: 16, color: _C.forest),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text('¿Cómo te sientes justo ahora?',
+                            overflow: TextOverflow.ellipsis,
+                            style: _head(15, w: FontWeight.w700)),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Text('Toque rápido', style: _body(11, w: FontWeight.w500)),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              for (var i = 0; i < _moods.length; i++) ...[
-                if (i > 0) const SizedBox(width: 6),
-                _moodChip(i),
+                const SizedBox(width: 8),
+                Text('Toque rápido', style: _body(11, w: FontWeight.w500)),
               ],
-            ],
-          ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                for (var i = 0; i < _moods.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  _moodChip(i),
+                ],
+              ],
+            ),
+          ] else
+            Row(
+              children: [
+                const Icon(Icons.check_circle_outline,
+                    size: 16, color: _C.accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Hoy ya registraste cómo te sientes. El toque rápido vuelve mañana.',
+                    style: _body(12.5, w: FontWeight.w500, c: _C.forest, h: 1.5),
+                  ),
+                ),
+              ],
+            ),
           const SizedBox(height: 12),
           Material(
-            color: _C.forest,
+            color: blocked ? const Color(0xFFB9C4BC) : _C.forest,
             borderRadius: BorderRadius.circular(12),
             child: InkWell(
               borderRadius: BorderRadius.circular(12),
-              onTap: _openDiary,
+              onTap: _openDiary, // si está bloqueado, explica por qué
               child: SizedBox(
                 height: 50,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.add_circle_outline,
+                    Icon(blocked ? Icons.schedule : Icons.add_circle_outline,
                         size: 16, color: Colors.white),
                     const SizedBox(width: 8),
-                    Text('Registro Completo & Diario',
+                    Text(label,
                         style: _body(14, w: FontWeight.w700, c: Colors.white)),
                   ],
                 ),
@@ -767,7 +787,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       const Icon(Icons.insights, size: 11, color: Colors.white),
                       const SizedBox(width: 4),
-                      Text('Observación de tu semana',
+                      Text(
+                          _analysis?.summary != null
+                              ? 'Análisis con IA'
+                              : 'Observación de tu semana',
                           style: _body(11,
                               w: FontWeight.w700, c: Colors.white, ls: 0.275)),
                     ],
@@ -780,7 +803,8 @@ class _HomeScreenState extends State<HomeScreen> {
           Text(
             _loadingStats
                 ? 'Cargando tus registros…'
-                : (_stats.insight ??
+                : (_analysis?.summary ??
+                    _stats.insight ??
                     'Aún no tienes registros. Toca una emoción arriba para empezar.'),
             style: _body(13.5, w: FontWeight.w600, c: _C.ink, h: 1.62),
           ),
@@ -831,6 +855,46 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _support() {
+    const terracotta = Color(0xFFC87355);
+    return _Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.favorite_border, size: 16, color: terracotta),
+              const SizedBox(width: 8),
+              Text('Estoy aquí contigo', style: _head(15, w: FontWeight.w700)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Estos días parecen haber sido pesados. No tienes que pasarlos solo: '
+            'puedes hablar con alguien ahora mismo.',
+            style: _body(13, c: _C.body, h: 1.55),
+          ),
+          const SizedBox(height: 12),
+          Material(
+            color: _C.forest,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: _openHelp,
+              child: SizedBox(
+                height: 46,
+                child: Center(
+                  child: Text('Ver opciones de ayuda',
+                      style: _body(14, w: FontWeight.w700, c: Colors.white)),
+                ),
+              ),
             ),
           ),
         ],

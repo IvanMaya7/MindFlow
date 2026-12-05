@@ -70,7 +70,10 @@ const listSchema = z.object({
 const create = async (req, res, next) => {
   try {
     const data = createSchema.parse(req.body);
-    const entry = await journalService.createEntry(req.userId, data);
+    const tz = parseInt(req.query.tz, 10);
+    const entry = await journalService.createEntry(req.userId, data, {
+      tzOffset: Number.isFinite(tz) ? Math.max(-840, Math.min(840, tz)) : 0,
+    });
     res.status(201).json({ entry });
   } catch (err) {
     next(err);
