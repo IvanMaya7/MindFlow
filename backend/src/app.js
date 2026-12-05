@@ -9,6 +9,7 @@ const reportController = require("./controllers/report.controller");
 const contactsRoutes = require("./routes/contacts.routes");
 const profileRoutes = require('./routes/profile.routes');
 const analysisRoutes = require('./routes/analysis.routes');
+const iaConsent = require('./routes/iaConsent.routes');
 
 const app = express();
 
@@ -31,6 +32,7 @@ app.get("/r/:token", reportController.publicView);
 app.use("/api/contacts", contactsRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/analysis', analysisRoutes);
+app.use('/api/ai-consent', iaConsent);
 
 app.use(errorHandler);
 

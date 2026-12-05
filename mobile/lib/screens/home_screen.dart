@@ -209,10 +209,11 @@ class _HomeScreenState extends State<HomeScreen> {
         .showSnackBar(const SnackBar(content: Text('Próximamente')));
   }
 
-  void _openProfile() {
-    Navigator.of(context).push(
+  Future<void> _openProfile() async {
+    await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const ProfileScreen()),
     );
+    if (mounted) _loadAnalysis();
   }
 
   // ---------------- Pantalla ----------------

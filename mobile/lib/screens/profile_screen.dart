@@ -6,6 +6,7 @@ import '../data/auth_service.dart' show ApiException;
 import '../data/contacts_service.dart';
 import '../data/profile_service.dart';
 import '../providers/auth_provider.dart';
+import '../data/ai_consent_service.dart';
 
 // Paleta de Perfil (tomada del diseño en Figma)
 class _Pf {
@@ -935,6 +936,110 @@ class _Card extends StatelessWidget {
         ],
       ),
       child: child,
+    );
+  }
+}
+
+class _AiSwitchCard extends StatefulWidget {
+  const _AiSwitchCard();
+
+  @override
+  State<_AiSwitchCard> createState() => _AiSwitchCardState();
+}
+
+class _AiSwitchCardState extends State<_AiSwitchCard> {
+  final _service = AiConsentService();
+  bool _value = false;
+  bool _loading = true;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final v = await _service.get();
+      if (mounted) setState(() => _value = v);
+    } on ApiException {
+      // Si falla, se queda apagado (lo más privado).
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _toggle(bool v) async {
+    if (_saving) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _value = v;
+      _saving = true;
+    });
+    try {
+      final saved = await _service.set(v);
+      if (mounted) setState(() => _value = saved);
+      messenger.showSnackBar(SnackBar(
+        content: Text(saved
+            ? 'Análisis con IA activado'
+            : 'Análisis con IA desactivado. Tus textos ya no se envían.'),
+      ));
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _value = !v); // vuelve al valor anterior
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Análisis con IA',
+                    style: GoogleFonts.nunitoSans(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF1F1B13))),
+                const SizedBox(height: 4),
+                Text(
+                  'Si lo activas, un servicio de IA lee tus registros de la semana '
+                  'para escribir un resumen. Si lo apagas, no se envía nada y verás '
+                  'una observación sencilla.',
+                  style: GoogleFonts.inter(
+                      fontSize: 12.5,
+                      height: 1.5,
+                      color: const Color(0xFF424843)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          if (_loading)
+            const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2))
+          else
+            Switch(
+              value: _value,
+              activeThumbColor: const Color(0xFF3E5F4D),
+              onChanged: _saving ? null : _toggle,
+            ),
+        ],
+      ),
     );
   }
 }

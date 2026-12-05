@@ -1,5 +1,8 @@
 const { analyzeEntry } = require("./analysis.service");
 
+const { analyzeEntry } = require("./analysis.service");
+const prisma = require("../lib/prisma");
+
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const CACHE_MS = 6 * 60 * 60 * 1000; // 6 horas
 const cache = new Map(); // userId -> { sig, text, at }
@@ -82,8 +85,16 @@ async function weekAnalysis(userId, entries) {
     ...new Set(recent.slice(-5).flatMap((e) => analyzeEntry(e).extractedKeywords)),
   ].slice(0, 6);
 
+    // Sin consentimiento, nada sale hacia la IA: solo se devuelve lo calculado por reglas
+  const me = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { allowAiAnalysis: true },
+  });
+  const aiAllowed = me?.allowAiAnalysis === true;
+  if (!aiAllowed) cache.delete(userId); // tampoco guardamos resúmenes viejos de la IA
+
   let summary = null;
-  if (recent.length && process.env.GROQ_API_KEY && process.env.GROQ_MODEL) {
+  if (aiAllowed && recent.length && process.env.GROQ_API_KEY && process.env.GROQ_MODEL) {
     const last = recent[recent.length - 1];
     const sig = `${recent.length}:${last.id}`;
     const hit = cache.get(userId);
