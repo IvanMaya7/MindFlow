@@ -1,43 +1,74 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+import '../core/app_theme.dart';
 import '../data/journal_entry.dart';
 import '../data/progress_stats.dart';
 import 'dart:async';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../data/auth_service.dart' show ApiException;
 import '../data/report_service.dart';
+import '../providers/theme_controller.dart';
 import 'profile_screen.dart';
 
 // Paleta de Progreso (tomada del diseño en Figma)
 class _P {
-  static const bg = Color(0xFFF4EBDD);
-  static const ink = Color(0xFF1A2421);
-  static const muted = Color(0xFF566A60);
-  static const muted2 = Color(0xFF556F60);
-  static const body = Color(0xFF263B30);
-  static const forest = Color(0xFF1E3A2B);
-  static const accent = Color(0xFF3B6E51);
-  static const border = Color(0xFFD1E2D6);
-  static const chip = Color(0xFFF1F7F2);
-  static const mint = Color(0xFFE4F0E7);
-  static const green = Color(0xFF10B981);
-  static const cardBorder = Color(0xFFE2D9CB);
-  static const selector = Color(0xFFEDE4D6);
-  static const divider = Color(0xFFF0E7D9);
-  static const sand = Color(0xFFD4A373);
-  static const terracotta = Color(0xFFC87355);
-  static const avatar = Color(0xFF4D6453);
+  static bool get _dark => ThemeController.instance.isDark;
+
+  static Color get bg =>
+      _dark ? AppColors.darkBg : const Color(0xFFF4EBDD);
+  static Color get ink =>
+      _dark ? AppColors.darkInk : const Color(0xFF1A2421);
+  static Color get muted =>
+      _dark ? AppColors.darkMuted : const Color(0xFF566A60);
+  static Color get muted2 =>
+      _dark ? AppColors.darkMuted2 : const Color(0xFF556F60);
+  static Color get body =>
+      _dark ? AppColors.darkBody : const Color(0xFF263B30);
+  static Color get forest =>
+      _dark ? AppColors.darkForest : const Color(0xFF1E3A2B);
+  static Color get accent =>
+      _dark ? AppColors.darkAccent : const Color(0xFF3B6E51);
+  static Color get border =>
+      _dark ? AppColors.darkBorder : const Color(0xFFD1E2D6);
+  static Color get chip =>
+      _dark ? AppColors.darkChip : const Color(0xFFF1F7F2);
+  static Color get mint =>
+      _dark ? AppColors.darkMint : const Color(0xFFE4F0E7);
+  static Color get green =>
+      _dark ? AppColors.darkGreen : const Color(0xFF10B981);
+  static Color get cardBorder =>
+      _dark ? AppColors.darkBorder : const Color(0xFFE2D9CB);
+  static Color get selector =>
+      _dark ? AppColors.darkSurfaceAlt : const Color(0xFFEDE4D6);
+  static Color get divider =>
+      _dark ? const Color(0xFF2E4036) : const Color(0xFFF0E7D9);
+  static Color get sand =>
+      _dark ? AppColors.darkSand : const Color(0xFFD4A373);
+  static Color get terracotta =>
+      _dark ? AppColors.darkTerracotta : const Color(0xFFC87355);
+  static Color get avatar =>
+      _dark ? AppColors.darkAvatar : const Color(0xFF4D6453);
+  static Color get card => _dark ? AppColors.darkCard : Colors.white;
 }
 
 TextStyle _hd(double size,
-        {FontWeight w = FontWeight.w800, Color c = _P.ink, double? ls, double? h}) =>
+        {FontWeight w = FontWeight.w800, Color? c, double? ls, double? h}) =>
     GoogleFonts.nunitoSans(
-        fontSize: size, fontWeight: w, color: c, letterSpacing: ls, height: h);
+        fontSize: size,
+        fontWeight: w,
+        color: c ?? _P.ink,
+        letterSpacing: ls,
+        height: h);
 
 TextStyle _tx(double size,
-        {FontWeight w = FontWeight.w400, Color c = _P.muted, double? ls, double? h}) =>
+        {FontWeight w = FontWeight.w400, Color? c, double? ls, double? h}) =>
     GoogleFonts.inter(
-        fontSize: size, fontWeight: w, color: c, letterSpacing: ls, height: h);
+        fontSize: size,
+        fontWeight: w,
+        color: c ?? _P.muted,
+        letterSpacing: ls,
+        height: h);
 
 // Posiciones de la gráfica (las usan el dibujo y el globo del pico)
 double _cx(int i, int n, double w) => n <= 1 ? w / 2 : 8 + i / (n - 1) * (w - 16);
@@ -138,6 +169,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<ThemeController>();
     return Scaffold(
       backgroundColor: _P.bg,
       appBar: _header(),
@@ -211,7 +243,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: _P.card,
             borderRadius: BorderRadius.circular(99),
             border: Border.all(color: _P.border),
           ),
@@ -221,7 +253,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
               Container(
                 width: 8,
                 height: 8,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: _P.green,
                   shape: BoxShape.circle,
                 ),
@@ -257,7 +289,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     return Container(
       decoration: BoxDecoration(
         color: _P.bg.withValues(alpha: 0.95),
-        border: const Border(top: BorderSide(color: _P.border)),
+        border: Border(top: BorderSide(color: _P.border)),
       ),
       child: SafeArea(
         top: false,
@@ -299,7 +331,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                     width: 32,
                     height: 32,
                     decoration:
-                        const BoxDecoration(color: _P.mint, shape: BoxShape.circle),
+                        BoxDecoration(color: _P.mint, shape: BoxShape.circle),
                     child: Icon(icon, size: 18, color: _P.forest),
                   )
                 : Icon(icon, size: 21, color: _P.muted2),
@@ -324,7 +356,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       children: [
         Row(
           children: [
-            const Icon(Icons.show_chart, size: 14, color: _P.muted),
+            Icon(Icons.show_chart, size: 14, color: _P.muted),
             const SizedBox(width: 6),
             Text('MONITOREO LONGITUDINAL',
                 style: _tx(11, w: FontWeight.w700, ls: 0.55)),
@@ -368,7 +400,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       decoration: BoxDecoration(
         color: _P.selector,
         borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: const Color(0xB3E2D9CB)),
+        border: Border.all(color: _P.border),
       ),
       child: Row(
         children: [
@@ -391,7 +423,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
         children: [
           Container(
             padding: const EdgeInsets.only(bottom: 13),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               border: Border(bottom: BorderSide(color: _P.divider)),
             ),
             child: Row(
@@ -422,7 +454,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                       Container(
                         width: 6,
                         height: 6,
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                             color: _P.green, shape: BoxShape.circle),
                       ),
                       const SizedBox(width: 4),
@@ -619,7 +651,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: _P.border.withValues(alpha: 0.6)),
                 ),
-                child: const Icon(Icons.show_chart, size: 15, color: _P.accent),
+                child: Icon(Icons.show_chart, size: 15, color: _P.accent),
               ),
             ],
           ),
@@ -683,11 +715,11 @@ class _ProgressScreenState extends State<ProgressScreen> {
             decoration: BoxDecoration(
               color: _P.mint.withValues(alpha: 0.35),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE3EDE6)),
+              border: Border.all(color: _P.border),
             ),
             child: Row(
               children: [
-                const Icon(Icons.trending_up, size: 15, color: _P.accent),
+                Icon(Icons.trending_up, size: 15, color: _P.accent),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(s.stabilityMessage,
@@ -806,7 +838,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: _P.border.withValues(alpha: 0.6)),
                 ),
-                child: const Icon(Icons.sell_outlined, size: 15, color: _P.accent),
+                child: Icon(Icons.sell_outlined, size: 15, color: _P.accent),
               ),
             ],
           ),
@@ -881,7 +913,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 3),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: _P.card,
                   borderRadius: BorderRadius.circular(99),
                   border: Border.all(color: _P.border.withValues(alpha: 0.7)),
                 ),
@@ -914,7 +946,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
         children: [
           Container(
             padding: const EdgeInsets.only(bottom: 13),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               border: Border(bottom: BorderSide(color: _P.divider)),
             ),
             child: Row(
@@ -944,7 +976,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.lock_clock_outlined, size: 18, color: _P.accent),
+                Icon(Icons.lock_clock_outlined, size: 18, color: _P.accent),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -1151,12 +1183,12 @@ class _QrSheetState extends State<_QrSheet> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: _P.card,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: _P.border),
               ),
               child: expired
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 220,
                       height: 220,
                       child: Center(
@@ -1216,7 +1248,7 @@ class _Card extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _P.card,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _P.cardBorder),
         boxShadow: [
