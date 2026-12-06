@@ -1,6 +1,8 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
+import '../core/legal_links.dart';
 import '../providers/auth_provider.dart';
 import '../core/validators.dart';
 import 'package:flutter/services.dart';
@@ -37,8 +39,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
   static const _relations = ['Familiar', 'Pareja', 'Terapeuta', 'Amigo íntimo'];
   static const _sosColor = Color(0xFFC4694D);
 
+  late final TapGestureRecognizer _termsTap;
+  late final TapGestureRecognizer _privacyTap;
+
+  @override
+  void initState() {
+    super.initState();
+    _termsTap = TapGestureRecognizer()
+      ..onTap = () => LegalLinks.open(context, LegalLinks.terms);
+    _privacyTap = TapGestureRecognizer()
+      ..onTap = () => LegalLinks.open(context, LegalLinks.privacy);
+  }
+
   @override
   void dispose() {
+    _termsTap.dispose();
+    _privacyTap.dispose();
     _nameCtrl.dispose();
     _emailCtrl.dispose();
     _passCtrl.dispose();
@@ -82,6 +98,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _submit() async {
+    // Sin aceptar los términos y la privacidad no se crea ninguna cuenta.
+    if (!_acceptedTerms) return;
     final formOk = _contactFormKey.currentState!.validate();
     final relationOk = _relation != null;
     setState(() => _relationError = !relationOk);
@@ -592,15 +610,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     children: [
                       const TextSpan(text: 'Acepto los '),
                       TextSpan(
-                        text: 'Términos de Convivencia Respetuosa',
+                        text: LegalLinks.termsLabel,
                         style: TextStyle(
                           color: primary,
                           decoration: TextDecoration.underline,
                           fontWeight: FontWeight.w600,
                         ),
+                        recognizer: _termsTap,
                       ),
-                      const TextSpan(
-                          text: ' y el protocolo de custodia confidencial de datos somáticos.'),
+                      const TextSpan(text: ' y la '),
+                      TextSpan(
+                        text: LegalLinks.privacyLabel,
+                        style: TextStyle(
+                          color: primary,
+                          decoration: TextDecoration.underline,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        recognizer: _privacyTap,
+                      ),
+                      const TextSpan(text: '.'),
                     ],
                   ),
                 ),

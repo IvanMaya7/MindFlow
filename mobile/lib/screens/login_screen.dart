@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
+import '../core/legal_links.dart';
 import '../providers/auth_provider.dart';
 import 'register_screen.dart';
 import 'forgot_password_screen.dart';
@@ -92,6 +93,24 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 8),
         field,
       ],
+    );
+  }
+
+  Widget _legalLink(String label, Uri uri) {
+    final theme = Theme.of(context);
+    return TextButton(
+      onPressed: () => LegalLinks.open(context, uri),
+      style: TextButton.styleFrom(
+        foregroundColor: theme.colorScheme.primary,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textStyle: theme.textTheme.bodySmall?.copyWith(
+          decoration: TextDecoration.underline,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      child: Text(label),
     );
   }
 
@@ -327,6 +346,16 @@ class _LoginScreenState extends State<LoginScreen> {
                               Icon(Icons.arrow_forward, size: 20),
                             ],
                           ),
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _legalLink(LegalLinks.termsLabel, LegalLinks.terms),
+                      Text('·', style: theme.textTheme.bodySmall),
+                      _legalLink(LegalLinks.privacyLabel, LegalLinks.privacy),
+                    ],
                   ),
                 ],
               ),
