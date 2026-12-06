@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/app_theme.dart';
+import '../core/legal_links.dart';
 import '../data/ai_consent_service.dart';
 import '../data/auth_service.dart' show ApiException;
 import '../data/contacts_service.dart';
@@ -276,6 +277,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 _privacyCard(),
                 const SizedBox(height: 20),
                 _logoutButton(),
+                const SizedBox(height: 20),
+                _legalLinksCard(),
                 const SizedBox(height: 20),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -658,6 +661,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------- Enlaces legales ----------------
+
+  Widget _legalLinksCard() {
+    Widget link(IconData icon, String label, Uri uri) {
+      return Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => LegalLinks.open(context, uri),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 13),
+            child: Row(
+              children: [
+                Icon(icon, size: 17, color: _Pf.forest),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(label,
+                      style: _tx(13.5,
+                          w: FontWeight.w600, c: _Pf.forest, h: 1.4)),
+                ),
+                Icon(Icons.open_in_new, size: 14, color: _Pf.body),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return _Card(
+      child: Column(
+        children: [
+          link(Icons.description_outlined, LegalLinks.termsLabel, LegalLinks.terms),
+          Divider(height: 1, color: _Pf.line),
+          link(Icons.privacy_tip_outlined, LegalLinks.privacyLabel,
+              LegalLinks.privacy),
         ],
       ),
     );
