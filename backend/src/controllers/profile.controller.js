@@ -16,4 +16,13 @@ async function update(req, res, next) {
   }
 }
 
-module.exports = { update };
+const remove = async (req, res, next) => {
+  try {
+    await profileService.deleteAccount(req.userId);
+    res.json({ message: 'Tu cuenta fue eliminada' });
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports = { update, remove };

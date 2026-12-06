@@ -10,6 +10,8 @@ import '../data/contacts_service.dart';
 import '../data/profile_service.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_controller.dart';
+import 'package:flutter/services.dart';
+
 
 // Paleta de Perfil (modo claro: Figma; modo oscuro: paleta compartida de la app)
 class _Pf {
@@ -158,6 +160,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
     auth.logout();
   }
 
+  Future<void> _deleteAccount() async {
+    final auth = context.read<AuthProvider>();
+    final nav = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => const _DeleteAccountDialog(),
+    );
+    if (ok != true || !mounted) return;
+
+    try {
+      await ProfileService().deleteAccount();
+      nav.popUntil((r) => r.isFirst);
+      await auth.logout(); // borra la sesión y te manda al login
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Widget _deleteAccountButton() {
+    return TextButton(
+      onPressed: _deleteAccount,
+      child: Text('Eliminar mi cuenta',
+          style: _tx(14, w: FontWeight.w600, c: _Pf.terracotta)),
+    );
+  }
+
   // ---------------- Acciones de perfil y contactos ----------------
 
   Future<void> _editProfile(String name, String email) async {
@@ -277,6 +307,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 _privacyCard(),
                 const SizedBox(height: 20),
                 _logoutButton(),
+                const SizedBox(height: 4),
+                _deleteAccountButton(),
                 const SizedBox(height: 20),
                 _legalLinksCard(),
                 const SizedBox(height: 20),
@@ -867,11 +899,11 @@ class _ContactSheetState extends State<_ContactSheet> {
     String? err;
     if (name.length < 2) {
       err = 'Escribe el nombre del contacto';
-    } else if (!RegExp(r'^\+?[\d\s\-()]{7,20}$').hasMatch(phone) ||
-        phone.replaceAll(RegExp(r'\D'), '').length < 7) {
-      err = 'Escribe un teléfono válido (números, espacios, + o guiones)';
-    } else if (relation.length < 2) {
-      err = 'Indica quién es para ti (por ejemplo: Mamá, Amiga)';
+    }
+    else if (!RegExp(r'^\d{10}$').hasMatch(phone)) {
+      err = 'El teléfono debe tener exactamente 10 dígitos';
+    } else if (!_suggestions.contains(relation)) {
+      err = 'Elige quién es para ti';
     }
     if (err != null) {
       setState(() => _error = err);
@@ -928,30 +960,34 @@ class _ContactSheetState extends State<_ContactSheet> {
               const SizedBox(height: 12),
               TextField(
                 controller: _phone,
-                maxLength: 20,
                 keyboardType: TextInputType.phone,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(10),
+                ],
                 style: _tx(14, c: _Pf.ink),
-                decoration: _dec('Teléfono', hint: '+52 55 1234 5678'),
+                decoration: _dec('Teléfono', hint: '10 dígitos, ej. 5512345678'),
               ),
               const SizedBox(height: 12),
-              TextField(
-                controller: _relation,
-                maxLength: 30,
-                textCapitalization: TextCapitalization.sentences,
-                style: _tx(14, c: _Pf.ink),
-                decoration: _dec('¿Quién es para ti?', hint: 'Mamá, Amiga, Terapeuta…'),
-              ),
+              Text('¿Quién es para ti?', style: _tx(13, w: FontWeight.w600)),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
-                runSpacing: 4,
+                runSpacing: 8,
                 children: [
                   for (final s in _suggestions)
-                    ActionChip(
-                      label: Text(s, style: _tx(12, c: _Pf.forest)),
+                    ChoiceChip(
+                      label: Text(s),
+                      selected: _relation.text == s,
+                      showCheckmark: false,
+                      shape: const StadiumBorder(),
+                      selectedColor: _Pf.forest,
                       backgroundColor: _Pf.cream,
                       side: BorderSide(color: _Pf.line),
-                      onPressed: () => setState(() => _relation.text = s),
+                      labelStyle: _tx(12.5,
+                          w: FontWeight.w600,
+                          c: _relation.text == s ? Colors.white : _Pf.forest),
+                      onSelected: (_) => setState(() => _relation.text = s),
                     ),
                 ],
               ),
@@ -1159,6 +1195,70 @@ class _ThemeSwitchCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+// ---------------- Ventana: confirmar eliminación de cuenta ----------------
+
+class _DeleteAccountDialog extends StatefulWidget {
+  const _DeleteAccountDialog();
+
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  final _ctrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  bool get _match => _ctrl.text.trim().toUpperCase() == 'ELIMINAR';
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: _Pf.bg,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Text('¿Eliminar tu cuenta?', style: _hd(18)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Se borrarán para siempre tu perfil, tus registros del diario, tus '
+            'análisis y tus contactos de confianza. Esta acción no se puede deshacer.',
+            style: _tx(14, h: 1.5),
+          ),
+          const SizedBox(height: 14),
+          Text('Escribe ELIMINAR para confirmar:',
+              style: _tx(13, w: FontWeight.w600)),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _ctrl,
+            autofocus: true,
+            textCapitalization: TextCapitalization.characters,
+            onChanged: (_) => setState(() {}),
+            style: _tx(14, c: _Pf.ink),
+            decoration: _dec('ELIMINAR'),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text('Cancelar', style: _tx(14, w: FontWeight.w600)),
+        ),
+        FilledButton(
+          onPressed: _match ? () => Navigator.of(context).pop(true) : null,
+          style: FilledButton.styleFrom(backgroundColor: _Pf.terracotta),
+          child: Text('Eliminar cuenta',
+              style: _tx(14, w: FontWeight.w700, c: Colors.white)),
+        ),
+      ],
     );
   }
 }

@@ -1,12 +1,17 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../core/formatters.dart';
+import '../core/legal_links.dart';
 import '../data/ai_consent_service.dart';
 import '../data/auth_service.dart' show ApiException;
 import '../data/contacts_service.dart';
 import '../providers/auth_provider.dart';
 
-/// Último paso para cuentas creadas con Google: consentimiento de IA (opcional)
-/// y contacto de confianza (obligatorio). No se puede cerrar sin completarlo.
+/// Último paso para cuentas creadas con Google: contacto de confianza (obligatorio),
+/// aceptación de términos y consentimiento opcional de IA.
+/// No se puede cerrar sin completarlo.
 class AccountSetupScreen extends StatefulWidget {
   const AccountSetupScreen({super.key});
 
@@ -17,34 +22,40 @@ class AccountSetupScreen extends StatefulWidget {
 class _AccountSetupScreenState extends State<AccountSetupScreen> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
-  final _relation = TextEditingController();
-  bool _ai = false;
+  String? _relation;
+  bool _acceptedTerms = false;
   bool _saving = false;
+  bool _ai = false;
   String? _error;
 
-  static const _suggestions = ['Mamá', 'Papá', 'Pareja', 'Amistad', 'Hermano/a', 'Terapeuta'];
+  static const _relations = ['Mamá', 'Papá', 'Pareja', 'Amistad', 'Hermano/a', 'Terapeuta'];
+
+  // Reconocedores de toque para los enlaces dentro del texto.
+  late final TapGestureRecognizer _termsTap = TapGestureRecognizer()
+    ..onTap = () => LegalLinks.open(context, LegalLinks.terms);
+  late final TapGestureRecognizer _privacyTap = TapGestureRecognizer()
+    ..onTap = () => LegalLinks.open(context, LegalLinks.privacy);
 
   @override
   void dispose() {
+    _termsTap.dispose();
+    _privacyTap.dispose();
     _name.dispose();
     _phone.dispose();
-    _relation.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     final name = _name.text.trim();
     final phone = _phone.text.trim();
-    final relation = _relation.text.trim();
 
     String? err;
-    if (name.length < 2) {
+    if ((name.runes.where((r) => String.fromCharCode(r).trim().isNotEmpty).length) < 2) {
       err = 'Escribe el nombre de tu contacto';
-    } else if (!RegExp(r'^\+?[\d\s\-()]{7,20}$').hasMatch(phone) ||
-        phone.replaceAll(RegExp(r'\D'), '').length < 7) {
-      err = 'Escribe un teléfono válido (números, espacios, + o guiones)';
-    } else if (relation.length < 2) {
-      err = 'Indica quién es para ti (por ejemplo: Mamá, Amiga)';
+    } else if (!RegExp(r'^\d{10}$').hasMatch(phone)) {
+      err = 'El teléfono debe tener exactamente 10 dígitos';
+    } else if (_relation == null) {
+      err = 'Elige quién es para ti';
     }
     if (err != null) {
       setState(() => _error = err);
@@ -56,8 +67,16 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
       _error = null;
     });
     try {
-      await AiConsentService().set(_ai);
-      await ContactsService().add(name: name, phone: phone, relation: relation);
+      await ContactsService().add(name: name, phone: phone, relation: _relation!);
+
+      // Consentimiento de IA: solo se guarda si la persona lo activó.
+      // Si falla, no bloquea el registro; se puede activar luego en Perfil.
+      if (_ai) {
+        try {
+          await AiConsentService().set(true);
+        } catch (_) {}
+      }
+
       if (!mounted) return;
       Navigator.of(context).pop();
     } on ApiException catch (e) {
@@ -79,6 +98,14 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final primary = theme.colorScheme.primary;
+    final onPrimary = theme.colorScheme.onPrimary;
+
+    final linkStyle = TextStyle(
+      color: primary,
+      decoration: TextDecoration.underline,
+      fontWeight: FontWeight.w600,
+    );
 
     return PopScope(
       canPop: false, // no se puede salir sin completar este paso
@@ -92,8 +119,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(Icons.shield_outlined,
-                        size: 40, color: theme.colorScheme.primary),
+                    Icon(Icons.shield_outlined, size: 40, color: primary),
                     const SizedBox(height: 14),
                     Text('Un último paso',
                         textAlign: TextAlign.center,
@@ -111,38 +137,55 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
                       controller: _name,
                       maxLength: 60,
                       textCapitalization: TextCapitalization.words,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(
+                          RegExp(r"[\p{L}\p{M} ]", unicode: true),
+                        ),
+                        SingleSpaceFormatter(),
+                      ],
                       decoration: const InputDecoration(
                           labelText: 'Nombre de tu contacto', counterText: ''),
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _phone,
-                      maxLength: 20,
                       keyboardType: TextInputType.phone,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(10),
+                      ],
                       decoration: const InputDecoration(
-                          labelText: 'Teléfono', counterText: ''),
+                        labelText: 'Teléfono',
+                        hintText: '10 dígitos, ej. 5512345678',
+                      ),
                     ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _relation,
-                      maxLength: 30,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                          labelText: '¿Quién es para ti?', counterText: ''),
-                    ),
+                    const SizedBox(height: 16),
+                    Text('¿Quién es para ti?',
+                        style: theme.textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
-                      runSpacing: 4,
+                      runSpacing: 8,
                       children: [
-                        for (final s in _suggestions)
-                          ActionChip(
-                            label: Text(s),
-                            onPressed: () => setState(() => _relation.text = s),
+                        for (final r in _relations)
+                          ChoiceChip(
+                            label: Text(r),
+                            selected: _relation == r,
+                            showCheckmark: false,
+                            shape: const StadiumBorder(),
+                            selectedColor: primary,
+                            labelStyle: TextStyle(
+                              color: _relation == r
+                                  ? onPrimary
+                                  : theme.colorScheme.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            onSelected: (_) => setState(() => _relation = r),
                           ),
                       ],
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 8),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       value: _ai,
@@ -154,6 +197,45 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
                         'quieras en Perfil.',
                       ),
                     ),
+                    const SizedBox(height: 8),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Checkbox(
+                          value: _acceptedTerms,
+                          activeColor: primary,
+                          checkColor: onPrimary,
+                          onChanged: _saving
+                              ? null
+                              : (v) => setState(() => _acceptedTerms = v ?? false),
+                        ),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                                                        child: Text.rich(
+                              TextSpan(
+                                style: theme.textTheme.bodySmall,
+                                children: [
+                                  const TextSpan(text: 'Acepto los '),
+                                  TextSpan(
+                                    text: LegalLinks.termsLabel,
+                                    style: linkStyle,
+                                    recognizer: _termsTap,
+                                  ),
+                                  const TextSpan(text: ' y la '),
+                                  TextSpan(
+                                    text: LegalLinks.privacyLabel,
+                                    style: linkStyle,
+                                    recognizer: _privacyTap,
+                                  ),
+                                  const TextSpan(text: '.'),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                     if (_error != null) ...[
                       const SizedBox(height: 8),
                       Text(_error!,
@@ -162,7 +244,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
                     ],
                     const SizedBox(height: 16),
                     ElevatedButton(
-                      onPressed: _saving ? null : _save,
+                      onPressed: (_saving || !_acceptedTerms) ? null : _save,
                       child: _saving
                           ? const SizedBox(
                               height: 22,

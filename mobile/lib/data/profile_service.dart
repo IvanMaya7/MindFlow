@@ -59,4 +59,28 @@ class ProfileService {
       throw ApiException('No se pudo conectar con el servidor');
     }
   }
+
+  /// Elimina la cuenta y todos sus datos. Es definitivo.
+  Future<void> deleteAccount() async {
+    final token = await _storage.read(key: _tokenKey);
+    if (token == null) {
+      throw ApiException('Tu sesión expiró. Inicia sesión de nuevo.');
+    }
+    try {
+      final res = await http
+          .delete(Uri.parse(_base), headers: {'Authorization': 'Bearer $token'})
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        throw ApiException('No se pudo eliminar tu cuenta');
+      }
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw ApiException('El servidor tardó demasiado en responder');
+    } catch (e) {
+      debugPrint('API ERROR -> $_base : $e');
+      throw ApiException('No se pudo conectar con el servidor');
+    }
+  }
+
 }

@@ -1,6 +1,6 @@
 const { Router } = require('express');
-const auth = require('../middlewares/auth.middleware'); // <- copia este require igual que en contacts.routes.js
-const prisma = require('../lib/prisma');     // <- copia este require igual que en contacts.service.js
+const auth = require('../middlewares/auth.middleware');
+const prisma = require('../lib/prisma');
 
 const router = Router();
 router.use(auth);
