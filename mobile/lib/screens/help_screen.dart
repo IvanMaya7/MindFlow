@@ -8,6 +8,7 @@ import '../data/auth_service.dart' show ApiException;
 import '../data/contacts_service.dart';
 import '../providers/theme_controller.dart';
 import 'profile_screen.dart';
+import 'specialists_screen.dart';
 
 // Paleta de Ayuda (tomada del diseño en Figma)
 class _H {
@@ -120,6 +121,12 @@ class _HelpScreenState extends State<HelpScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => const _ContactsSheet(),
+    );
+  }
+
+  void _openSpecialists() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const SpecialistsScreen()),
     );
   }
 
@@ -342,7 +349,7 @@ class _HelpScreenState extends State<HelpScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Recursos de contención inmediata y, pronto, especialistas cerca de ti, en un entorno seguro.',
+            'Recursos de contención inmediata y especialistas cerca de ti, en un entorno seguro.',
             style: _tx(13, h: 1.6),
           ),
         ],
@@ -554,7 +561,7 @@ class _HelpScreenState extends State<HelpScreen> {
     );
   }
 
-  // ---------------- Tarjeta 2: especialistas (aún sin directorio) ----------------
+  // ---------------- Tarjeta 2: especialistas cercanos ----------------
 
   Widget _specialistsCard() {
     return _Card(
@@ -582,8 +589,8 @@ class _HelpScreenState extends State<HelpScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            'Aquí encontrarás psicólogos y psicólogas verificados, con filtros por '
-            'enfoque, modalidad y cercanía.',
+            'Encuentra psicólogos, psiquiatras y consultorios de salud mental '
+            'en el mapa, solo dentro del radio que elijas.',
             style: _tx(12.5, h: 1.25),
           ),
           const SizedBox(height: 14),
@@ -597,18 +604,54 @@ class _HelpScreenState extends State<HelpScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.hourglass_empty, size: 18, color: _H.accent),
+                Icon(Icons.map_outlined, size: 19, color: _H.accent),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    'Estamos preparando un directorio de especialistas verificados. '
-                    'Mientras tanto, la Línea de la Vida y tus contactos de confianza '
-                    'están disponibles arriba, a un toque.',
-                    style: _tx(12, h: 1.55),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Consultorios cerca de ti',
+                        style: _tx(12, w: FontWeight.w700, c: _H.ink),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'El mapa se centra en tu ubicación y no guarda tus '
+                        'coordenadas en MindFlow.',
+                        style: _tx(11, h: 1.45),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _openSpecialists,
+              style: FilledButton.styleFrom(
+                backgroundColor: _H.forest,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                elevation: 0,
+              ),
+              icon: const Icon(Icons.place_outlined, size: 18),
+              label: Text(
+                'Ver especialistas cerca de ti',
+                style: _tx(12.5, w: FontWeight.w700, c: Colors.white),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Directorio basado en OpenStreetMap. Confirma los datos antes de acudir.',
+            textAlign: TextAlign.center,
+            style: _tx(9.5, c: _H.muted2, h: 1.4),
           ),
         ],
       ),
