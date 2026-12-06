@@ -20,6 +20,8 @@ import '../data/recommendation_engine.dart';
 import '../data/resource.dart';
 import '../data/resource_service.dart';
 import 'resource_detail_screen.dart';
+import '../data/contacts_service.dart';
+import 'account_setup_screen.dart';
 
 // Paleta de la pantalla de inicio (con modo claro y oscuro)
 class _C {
@@ -94,6 +96,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadStats();
+    unawaited(_ensureSetup());
     // Refresca "Disponible en X min" y el cambio de día sin tocar nada
     _tick = Timer.periodic(const Duration(seconds: 20), (_) {
       if (mounted) setState(() {});
@@ -104,6 +107,24 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _tick?.cancel();
     super.dispose();
+  }
+
+  // Si la cuenta no tiene contacto de confianza (por ejemplo, recién creada con
+  // Google), se muestra el último paso obligatorio antes de usar la app.
+  Future<void> _ensureSetup() async {
+    try {
+      final contacts = await ContactsService().list();
+      if (contacts.isNotEmpty || !mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (_) => const AccountSetupScreen(),
+        ),
+      );
+      if (mounted) _loadAnalysis();
+    } on ApiException {
+      // Si no se pudo comprobar, seguimos; se volverá a revisar al abrir la app.
+    }
   }
 
   Future<void> _loadStats() async {
