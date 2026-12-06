@@ -3,31 +3,32 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-<<<<<<< Updated upstream
-
-=======
 import '../core/app_theme.dart';
->>>>>>> Stashed changes
 import '../providers/auth_provider.dart';
 import '../providers/theme_controller.dart';
 import '../data/auth_service.dart' show ApiException;
 import '../data/journal_service.dart';
 import '../data/journal_entry.dart';
+import '../data/journal_cooldown.dart';
 import '../data/analysis_service.dart';
 import 'diary_screen.dart';
 import 'progress_screen.dart';
 import 'resources_screen.dart';
 import 'help_screen.dart';
 import 'profile_screen.dart';
+import '../data/recommendation_engine.dart';
+import '../data/resource.dart';
+import '../data/resource_service.dart';
+import 'resource_detail_screen.dart';
+import '../data/contacts_service.dart';
+import 'account_setup_screen.dart';
 
-// Paleta de la pantalla de inicio (tomada del diseño en Figma)
+// Paleta de la pantalla de inicio (con modo claro y oscuro)
 class _C {
   static bool get _dark => ThemeController.instance.isDark;
 
-  static Color get bg =>
-      _dark ? AppColors.darkBg : const Color(0xFFF4EBDD);
-  static Color get ink =>
-      _dark ? AppColors.darkInk : const Color(0xFF1A2421);
+  static Color get bg => _dark ? AppColors.darkBg : const Color(0xFFF4EBDD);
+  static Color get ink => _dark ? AppColors.darkInk : const Color(0xFF1A2421);
   static Color get muted =>
       _dark ? AppColors.darkMuted : const Color(0xFF566A60);
   static Color get muted2 =>
@@ -38,50 +39,19 @@ class _C {
       _dark ? AppColors.darkAccent : const Color(0xFF3B6E51);
   static Color get border =>
       _dark ? AppColors.darkBorder : const Color(0xFFD1E2D6);
-  static Color get chip =>
-      _dark ? AppColors.darkChip : const Color(0xFFF1F7F2);
-  static Color get mint =>
-      _dark ? AppColors.darkMint : const Color(0xFFE4F0E7);
+  static Color get chip => _dark ? AppColors.darkChip : const Color(0xFFF1F7F2);
+  static Color get mint => _dark ? AppColors.darkMint : const Color(0xFFE4F0E7);
   static Color get track =>
       _dark ? AppColors.darkTrack : const Color(0xFFEDF3EE);
   static Color get green =>
       _dark ? AppColors.darkGreen : const Color(0xFF10B981);
   static Color get avatar =>
       _dark ? AppColors.darkAvatar : const Color(0xFF4D6453);
-  static Color get body =>
-      _dark ? AppColors.darkBody : const Color(0xFF263B30);
+  static Color get body => _dark ? AppColors.darkBody : const Color(0xFF263B30);
   static Color get card => _dark ? AppColors.darkCard : Colors.white;
 }
 
-<<<<<<< Updated upstream
-TextStyle _head(
-  double size, {
-  FontWeight w = FontWeight.w800,
-  Color c = _C.ink,
-  double? ls,
-  double? h,
-}) => GoogleFonts.nunitoSans(
-  fontSize: size,
-  fontWeight: w,
-  color: c,
-  letterSpacing: ls,
-  height: h,
-);
-
-TextStyle _body(
-  double size, {
-  FontWeight w = FontWeight.w400,
-  Color c = _C.muted,
-  double? ls,
-  double? h,
-}) => GoogleFonts.inter(
-  fontSize: size,
-  fontWeight: w,
-  color: c,
-  letterSpacing: ls,
-  height: h,
-);
-=======
+// El color es opcional porque los colores del tema ya no son constantes
 TextStyle _head(double size,
         {FontWeight w = FontWeight.w800, Color? c, double? ls, double? h}) =>
     GoogleFonts.nunitoSans(
@@ -99,7 +69,6 @@ TextStyle _body(double size,
         color: c ?? _C.muted,
         letterSpacing: ls,
         height: h);
->>>>>>> Stashed changes
 
 enum _Day { done, today, pending }
 
@@ -120,20 +89,50 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _loadingStats = true;
 
   WeekAnalysis? _analysis;
+  Resource? _rec; // lectura recomendada según tu último registro
+  Timer? _tick;
 
   @override
   void initState() {
     super.initState();
     _loadStats();
+    unawaited(_ensureSetup());
+    // Refresca "Disponible en X min" y el cambio de día sin tocar nada
+    _tick = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  // Si la cuenta no tiene contacto de confianza (por ejemplo, recién creada con
+  // Google), se muestra el último paso obligatorio antes de usar la app.
+  Future<void> _ensureSetup() async {
+    try {
+      final contacts = await ContactsService().list();
+      if (contacts.isNotEmpty || !mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (_) => const AccountSetupScreen(),
+        ),
+      );
+      if (mounted) _loadAnalysis();
+    } on ApiException {
+      // Si no se pudo comprobar, seguimos; se volverá a revisar al abrir la app.
+    }
   }
 
   Future<void> _loadStats() async {
     try {
       final entries = await _journal.listEntries();
       if (mounted) setState(() => _stats = JournalStats(entries));
-      unawaited(
-        _loadAnalysis(),
-      ); // sin bloquear: el Inicio ya se ve con los datos
+      unawaited(_loadAnalysis());
+      unawaited(_loadRecommendation()); // sin bloquear: el Inicio ya se ve con los datos
     } on ApiException {
       // Si falla, el Inicio se queda con lo que tenía; no es motivo para un error en pantalla.
     } finally {
@@ -148,6 +147,42 @@ class _HomeScreenState extends State<HomeScreen> {
     } on ApiException {
       // Sin análisis de IA, el Inicio usa la observación por reglas de siempre.
     }
+  }
+
+    Future<void> _loadRecommendation() async {
+    try {
+      final all = await ResourceService().fetchResources();
+      final articles = all.where((r) => r.isArticle).toList();
+      final Resource? rec = RecommendationEngine.recommend(
+        entry: _stats.latest,
+        articles: articles,
+      );
+      if (mounted) setState(() => _rec = rec);
+    } catch (_) {
+      // Sin recomendación, simplemente no se muestra el recuadro.
+    }
+  }
+
+  Future<void> _openRecommendation(Resource r) async {
+    final service = ResourceService();
+    final saved = await service.loadSavedIds();
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ResourceDetailScreen(
+          resource: r,
+          saved: saved.contains(r.id),
+          onSavedChanged: (value) async {
+            if (value) {
+              saved.add(r.id);
+            } else {
+              saved.remove(r.id);
+            }
+            await service.saveSavedIds(saved);
+          },
+        ),
+      ),
+    );
   }
 
   // Claves que entiende el backend, en el mismo orden que los chips
@@ -172,49 +207,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openDiary() async {
-    if (_limitReached) {
-      _showLimit();
-      return;
-    }
+    // Si ya registró hoy, avisamos (confirmación, espera o tope) antes de abrir el diario
+    final go = await confirmNewEntry(context, _stats);
+    if (go != true || !mounted) return;
 
-    // Si ya registró hoy, avisamos y preguntamos antes de abrir otro.
-    final count = _stats.todayCount;
-    if (count >= 1) {
-      final goOn = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: _C.bg,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          title: Text('Ya registraste hoy', style: _head(18)),
-          content: Text(
-            count == 1
-                ? 'Hoy ya escribiste un registro. ¿Quieres añadir otro?'
-                : 'Hoy ya llevas $count de ${JournalStats.dailyLimit} registros. ¿Quieres añadir otro?',
-            style: _body(14, c: _C.body, h: 1.5),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('Ahora no', style: _body(14, w: FontWeight.w600)),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              style: FilledButton.styleFrom(backgroundColor: _C.forest),
-              child: Text(
-                'Sí, añadir otro',
-                style: _body(14, w: FontWeight.w700, c: Colors.white),
-              ),
-            ),
-          ],
-        ),
-      );
-      if (goOn != true || !mounted) return;
-    }
-
-    final saved = await Navigator.of(context)
-        .push<bool>(MaterialPageRoute(builder: (_) => const DiaryScreen()));
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const DiaryScreen()),
+    );
     if (saved == true) _loadStats();
   }
 
@@ -241,9 +240,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openResources() async {
-    final r = await Navigator.of(
-      context,
-    ).push<String>(MaterialPageRoute(builder: (_) => const ResourcesScreen()));
+    final r = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const ResourcesScreen()),
+    );
     if (!mounted) return;
     if (r == 'help') await _openHelp();
     if (r == 'diary') await _openDiary();
@@ -253,6 +252,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _quickSave(int i) async {
     if (_savingMood) return;
+    if (_limitReached) {
+      _showLimit();
+      return;
+    }
     setState(() {
       _mood = i;
       _savingMood = true;
@@ -310,8 +313,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final label = diff == 0
         ? 'hoy'
         : diff == 1
-        ? 'ayer'
-        : '${d.day}/${d.month}';
+            ? 'ayer'
+            : '${d.day}/${d.month}';
     return '$label $hh:$mm';
   }
 
@@ -320,10 +323,13 @@ class _HomeScreenState extends State<HomeScreen> {
         .showSnackBar(const SnackBar(content: Text('Próximamente')));
   }
 
-  void _openProfile() {
-    Navigator.of(context)
+  Future<void> _openProfile() async {
+    await Navigator.of(context)
         .push(MaterialPageRoute(builder: (_) => const ProfileScreen()));
+    // Si cambió el switch de IA en Perfil, refrescamos el análisis
+    if (mounted) _loadAnalysis();
   }
+
   // ---------------- Pantalla ----------------
 
   @override
@@ -426,15 +432,8 @@ class _HomeScreenState extends State<HomeScreen> {
               Container(
                 width: 8,
                 height: 8,
-<<<<<<< Updated upstream
-                decoration: const BoxDecoration(
-                  color: _C.green,
-                  shape: BoxShape.circle,
-                ),
-=======
                 decoration:
                     BoxDecoration(color: _C.green, shape: BoxShape.circle),
->>>>>>> Stashed changes
               ),
               const SizedBox(width: 6),
               Text(
@@ -515,15 +514,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 ? Container(
                     width: 32,
                     height: 32,
-<<<<<<< Updated upstream
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: _C.mint,
                       shape: BoxShape.circle,
                     ),
-=======
-                    decoration: BoxDecoration(
-                        color: _C.mint, shape: BoxShape.circle),
->>>>>>> Stashed changes
                     child: Icon(icon, size: 18, color: _C.forest),
                   )
                 : Icon(icon, size: 21, color: _C.muted2),
@@ -553,15 +547,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Row(
               children: [
-<<<<<<< Updated upstream
-                const Icon(
-                  Icons.monitor_heart_outlined,
-                  size: 14,
-                  color: _C.muted,
-                ),
-=======
                 Icon(Icons.monitor_heart_outlined, size: 14, color: _C.muted),
->>>>>>> Stashed changes
                 const SizedBox(width: 6),
                 Text(
                   'MONITOREO AUTÓNOMO',
@@ -575,19 +561,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 color: _C.mint,
                 borderRadius: BorderRadius.circular(99),
               ),
-<<<<<<< Updated upstream
               child: Text(
                 '${_stats.daysThisWeek} de 7 días esta semana',
-                style: _body(
-                  12,
-                  w: FontWeight.w600,
-                  c: const Color(0xFF2E5941),
-                ),
+                style: _body(12, w: FontWeight.w600, c: _C.forest),
               ),
-=======
-              child: Text('${_stats.daysThisWeek} de 7 días esta semana',
-                  style: _body(12, w: FontWeight.w600, c: _C.accent)),
->>>>>>> Stashed changes
             ),
           ],
         ),
@@ -608,29 +585,21 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _quickMood() {
+    // Si hoy ya hay un registro, el toque rápido se oculta hasta mañana
+    final quickDone = _stats.todayCount >= 1;
+    final wait = _stats.cooldownLeft;
+    final waiting = wait > Duration.zero;
+    final blocked = _limitReached || waiting;
+    final label = _limitReached
+        ? 'Límite diario alcanzado (${JournalStats.dailyLimit}/${JournalStats.dailyLimit})'
+        : waiting
+            ? 'Disponible en ${cooldownText(wait)}'
+            : 'Registro Completo & Diario';
+
     return _Card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-<<<<<<< Updated upstream
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.sentiment_satisfied_alt_outlined,
-                      size: 16,
-                      color: _C.forest,
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        '¿Cómo te sientes justo ahora?',
-                        overflow: TextOverflow.ellipsis,
-                        style: _head(15, w: FontWeight.w700),
-=======
           if (!quickDone) ...[
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -642,30 +611,18 @@ class _HomeScreenState extends State<HomeScreen> {
                           size: 16, color: _C.forest),
                       const SizedBox(width: 6),
                       Flexible(
-                        child: Text('¿Cómo te sientes justo ahora?',
-                            overflow: TextOverflow.ellipsis,
-                            style: _head(15, w: FontWeight.w700)),
->>>>>>> Stashed changes
+                        child: Text(
+                          '¿Cómo te sientes justo ahora?',
+                          overflow: TextOverflow.ellipsis,
+                          style: _head(15, w: FontWeight.w700),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Text('Toque rápido', style: _body(11, w: FontWeight.w500)),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              for (var i = 0; i < _moods.length; i++) ...[
-                if (i > 0) const SizedBox(width: 6),
-                _moodChip(i),
+                const SizedBox(width: 8),
+                Text('Toque rápido', style: _body(11, w: FontWeight.w500)),
               ],
-<<<<<<< Updated upstream
-            ],
-          ),
-=======
             ),
             const SizedBox(height: 12),
             Row(
@@ -679,8 +636,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ] else
             Row(
               children: [
-                Icon(Icons.check_circle_outline,
-                    size: 16, color: _C.accent),
+                Icon(Icons.check_circle_outline, size: 16, color: _C.accent),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -690,27 +646,23 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
->>>>>>> Stashed changes
           const SizedBox(height: 12),
           Material(
-            color: _C.forest,
+            color: blocked ? const Color(0xFFB9C4BC) : _C.forest,
             borderRadius: BorderRadius.circular(12),
             child: InkWell(
               borderRadius: BorderRadius.circular(12),
-              onTap: _openDiary,
+              onTap: _openDiary, // si está bloqueado, explica por qué
               child: SizedBox(
                 height: 50,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(
-                      Icons.add_circle_outline,
-                      size: 16,
-                      color: Colors.white,
-                    ),
+                    Icon(blocked ? Icons.schedule : Icons.add_circle_outline,
+                        size: 16, color: Colors.white),
                     const SizedBox(width: 8),
                     Text(
-                      'Registro Completo & Diario',
+                      label,
                       style: _body(14, w: FontWeight.w700, c: Colors.white),
                     ),
                   ],
@@ -773,28 +725,28 @@ class _HomeScreenState extends State<HomeScreen> {
     String calmCap(int v) => v >= 7
         ? 'Alta estabilidad'
         : v >= 4
-        ? 'Ánimo variable'
-        : 'Inquietud perceptible';
+            ? 'Ánimo variable'
+            : 'Inquietud perceptible';
     String energyCap(int v) => v >= 7
         ? 'Plena vitalidad'
         : v >= 4
-        ? 'Energía moderada'
-        : 'Fatiga baja';
+            ? 'Energía moderada'
+            : 'Fatiga baja';
     String sleepCap(int h) => h < 5
         ? 'Sueño insuficiente'
         : h < 7
-        ? 'Sueño corto'
-        : h <= 9
-        ? 'Descanso reparador'
-        : 'Sueño extenso';
+            ? 'Sueño corto'
+            : h <= 9
+                ? 'Descanso reparador'
+                : 'Sueño extenso';
 
     final stressColor = stress == null
         ? _C.green
         : stress <= 3
-        ? _C.green
-        : stress <= 6
-        ? const Color(0xFFF59E0B)
-        : const Color(0xFFDC2626);
+            ? _C.green
+            : stress <= 6
+                ? const Color(0xFFF59E0B)
+                : const Color(0xFFDC2626);
 
     return _Card(
       child: Column(
@@ -813,16 +765,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         color: _C.mint,
                         borderRadius: BorderRadius.circular(8),
                       ),
-<<<<<<< Updated upstream
-                      child: const Icon(
+                      child: Icon(
                         Icons.monitor_heart_outlined,
                         size: 15,
                         color: _C.accent,
                       ),
-=======
-                      child: Icon(Icons.monitor_heart_outlined,
-                          size: 15, color: _C.accent),
->>>>>>> Stashed changes
                     ),
                     const SizedBox(width: 8),
                     Flexible(
@@ -833,8 +780,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           Text(
                             latest == null
                                 ? (_loadingStats
-                                      ? 'Cargando…'
-                                      : 'Aún sin registros')
+                                    ? 'Cargando…'
+                                    : 'Aún sin registros')
                                 : 'Último registro · ${_when(latest.createdAt)}',
                             style: _body(11, h: 1.5),
                           ),
@@ -1027,7 +974,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _insight() {
+    Widget _insight() {
+    final rec = _rec;
     return _Card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1075,78 +1023,67 @@ class _HomeScreenState extends State<HomeScreen> {
             _loadingStats
                 ? 'Cargando tus registros…'
                 : (_analysis?.summary ??
-                      _stats.insight ??
-                      'Aún no tienes registros. Toca una emoción arriba para empezar.'),
+                    _stats.insight ??
+                    'Aún no tienes registros. Toca una emoción arriba para empezar.'),
             style: _body(13.5, w: FontWeight.w600, c: _C.ink, h: 1.62),
           ),
-<<<<<<< Updated upstream
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(11),
-            decoration: BoxDecoration(
+          if (rec != null) ...[
+            const SizedBox(height: 12),
+            Material(
               color: _C.chip,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: _C.border.withValues(alpha: 0.6)),
-            ),
-            child: Row(
-              children: [
-                const _PhotoPlaceholder(
-                  size: 48,
-                  icon: Icons.emoji_food_beverage_outlined,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => _openRecommendation(rec),
+                child: Container(
+                  padding: const EdgeInsets.all(11),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: _C.border.withValues(alpha: 0.6)),
+                  ),
+                  child: Row(
                     children: [
-                      Text(
-                        'RECOMENDACIÓN ACTIVA',
-                        style: _body(
-                          11,
-                          w: FontWeight.w700,
-                          c: _C.accent,
-                          ls: 0.55,
+                      const _PhotoPlaceholder(
+                        size: 48,
+                        icon: Icons.menu_book_outlined,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'LECTURA PARA TI',
+                              style: _body(
+                                11,
+                                w: FontWeight.w700,
+                                c: _C.accent,
+                                ls: 0.55,
+                              ),
+                            ),
+                            Text(
+                              rec.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: _head(13, w: FontWeight.w700, h: 1.3),
+                            ),
+                            Text(
+                              '${rec.readMinutes} min de lectura · ${rec.category}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: _body(11, h: 1.5),
+                            ),
+                          ],
                         ),
                       ),
-                      Text(
-                        'Infusión tibia & luz natural 10 min',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: _head(13, w: FontWeight.w700),
-                      ),
-                      Text(
-                        'Prolonga la ventana de alerta sin elevar cortisol.',
-                        style: _body(11, h: 1.5),
-                      ),
+                      const SizedBox(width: 12),
+                      Icon(Icons.arrow_forward, size: 16, color: _C.forest),
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
-                Material(
-                  color: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    side: const BorderSide(color: _C.border),
-                  ),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: _openDiary,
-                    child: const SizedBox(
-                      width: 32,
-                      height: 32,
-                      child: Icon(
-                        Icons.arrow_forward,
-                        size: 14,
-                        color: _C.forest,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-=======
->>>>>>> Stashed changes
+          ],
         ],
       ),
     );
@@ -1237,16 +1174,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-<<<<<<< Updated upstream
-                    const Icon(
+                    Icon(
                       Icons.local_fire_department_outlined,
                       size: 14,
                       color: _C.accent,
                     ),
-=======
-                    Icon(Icons.local_fire_department_outlined,
-                        size: 14, color: _C.accent),
->>>>>>> Stashed changes
                     const SizedBox(width: 4),
                     Text(
                       streak == 1 ? '1 día de racha' : '$streak días de racha',
@@ -1331,15 +1263,10 @@ class _HomeScreenState extends State<HomeScreen> {
             Container(
               width: 6,
               height: 6,
-<<<<<<< Updated upstream
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: _C.forest,
                 shape: BoxShape.circle,
               ),
-=======
-              decoration:
-                  BoxDecoration(color: _C.forest, shape: BoxShape.circle),
->>>>>>> Stashed changes
             ),
           ],
         );
@@ -1367,57 +1294,6 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
-
-<<<<<<< Updated upstream
-  Widget _pause() {
-    return _Card(
-      radius: 12,
-      padding: const EdgeInsets.all(13),
-      child: Row(
-        children: [
-          const _PhotoPlaceholder(size: 40, icon: Icons.spa_outlined),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Micro-pausa de 3 minutos',
-                  style: _head(13, w: FontWeight.w700),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Respiración diafragmática para regular el pulso.',
-                  style: _body(11, h: 1.5),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Material(
-            color: _C.forest,
-            borderRadius: BorderRadius.circular(8),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: _soon,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                child: Text(
-                  'Iniciar',
-                  style: _body(12, w: FontWeight.w700, c: Colors.white),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-=======
->>>>>>> Stashed changes
 }
 
 // ---------------- Widgets auxiliares ----------------
@@ -1448,7 +1324,6 @@ class _Card extends StatelessWidget {
     );
   }
 }
-<<<<<<< Updated upstream
 
 /// Marcador de posición para las fotos del diseño (se reemplaza por la imagen real).
 class _PhotoPlaceholder extends StatelessWidget {
@@ -1470,5 +1345,3 @@ class _PhotoPlaceholder extends StatelessWidget {
     );
   }
 }
-=======
->>>>>>> Stashed changes

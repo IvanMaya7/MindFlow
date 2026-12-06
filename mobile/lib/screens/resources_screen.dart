@@ -13,25 +13,19 @@ import '../data/odphp_service.dart';
 import '../data/recommendation_engine.dart';
 import '../data/resource.dart';
 import '../data/resource_service.dart';
-<<<<<<< Updated upstream
-=======
-import '../data/journal_cooldown.dart';
 import '../providers/theme_controller.dart';
->>>>>>> Stashed changes
+import '../data/journal_cooldown.dart';
 import 'diary_screen.dart';
 import 'profile_screen.dart';
 import 'resource_detail_screen.dart';
 
-// Paleta y tipografía tomadas de la pantalla de Inicio / Diario.
+// Paleta de Recursos (modo claro y oscuro)
 class _R {
   static bool get _dark => ThemeController.instance.isDark;
 
-  static Color get bg =>
-      _dark ? AppColors.darkBg : const Color(0xFFF4EBDD);
-  static Color get ink =>
-      _dark ? AppColors.darkInk : const Color(0xFF1A2421);
-  static Color get body =>
-      _dark ? AppColors.darkBody : const Color(0xFF263B30);
+  static Color get bg => _dark ? AppColors.darkBg : const Color(0xFFF4EBDD);
+  static Color get ink => _dark ? AppColors.darkInk : const Color(0xFF1A2421);
+  static Color get body => _dark ? AppColors.darkBody : const Color(0xFF263B30);
   static Color get muted =>
       _dark ? AppColors.darkMuted : const Color(0xFF566A60);
   static Color get muted2 =>
@@ -42,12 +36,9 @@ class _R {
       _dark ? AppColors.darkAccent : const Color(0xFF3B6E51);
   static Color get border =>
       _dark ? AppColors.darkBorder : const Color(0xFFD1E2D6);
-  static Color get input =>
-      _dark ? AppColors.darkInput : const Color(0xFFF6ECDC);
-  static Color get mint =>
-      _dark ? AppColors.darkMint : const Color(0xFFE4F0E7);
-  static Color get green =>
-      _dark ? AppColors.darkGreen : const Color(0xFF10B981);
+  static Color get input => _dark ? AppColors.darkChip : const Color(0xFFF6ECDC);
+  static Color get mint => _dark ? AppColors.darkMint : const Color(0xFFE4F0E7);
+  static Color get green => _dark ? AppColors.darkGreen : const Color(0xFF10B981);
   static Color get avatar =>
       _dark ? AppColors.darkAvatar : const Color(0xFF4D6453);
   static Color get card => _dark ? AppColors.darkCard : Colors.white;
@@ -239,70 +230,22 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     Navigator.of(context).pop('help');
   }
 
-  void _showLimit() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Llegaste al límite de 5 registros por hoy. Mañana puedes continuar.',
-        ),
-      ),
-    );
-  }
-
   Future<void> _openDiary() async {
-    // Consultamos cuántos registros lleva hoy esta persona
-    var count = 0;
+    // Si ya registró hoy, avisamos (confirmación, espera o tope) antes de abrir el diario
+    var stats = JournalStats([]);
     try {
-      final entries = await JournalService().listEntries();
-      count = JournalStats(entries).todayCount;
+      stats = JournalStats(await JournalService().listEntries());
     } on ApiException {
-      // Si falla la consulta, lo dejamos pasar; el servidor igual valida el límite de 5.
+      // Si falla la consulta, lo dejamos pasar; el servidor igual valida las reglas.
     }
     if (!mounted) return;
 
-    // Límite diario alcanzado: avisamos y no abrimos el diario
-    if (count >= JournalStats.dailyLimit) {
-      _showLimit();
-      return;
-    }
+    final go = await confirmNewEntry(context, stats);
+    if (go != true || !mounted) return;
 
-    // Si ya registró hoy, avisamos y preguntamos antes de abrir otro
-    if (count >= 1) {
-      final goOn = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: _R.bg,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          title: Text('Ya registraste hoy', style: _head(18)),
-          content: Text(
-            count == 1
-                ? 'Hoy ya escribiste un registro. ¿Quieres añadir otro?'
-                : 'Hoy ya llevas $count de ${JournalStats.dailyLimit} registros. ¿Quieres añadir otro?',
-            style: _body(14, c: _R.body, h: 1.5),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text('Ahora no', style: _body(14, w: FontWeight.w600)),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              style: FilledButton.styleFrom(backgroundColor: _R.forest),
-              child: Text(
-                'Sí, añadir otro',
-                style: _body(14, w: FontWeight.w700, c: Colors.white),
-              ),
-            ),
-          ],
-        ),
-      );
-      if (goOn != true || !mounted) return;
-    }
-
-    await Navigator.of(context)
-        .push<bool>(MaterialPageRoute(builder: (_) => const DiaryScreen()));
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const DiaryScreen()),
+    );
     if (mounted) _load(showSpinner: false);
   }
 
@@ -1445,11 +1388,11 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
               children: [
                 Text(
                   label,
-                  style: _body(15, w: FontWeight.w600, c: _R.bg),
+                  style: _body(15, w: FontWeight.w600, c: Colors.white),
                 ),
                 if (icon != null) ...[
                   const SizedBox(width: 8),
-                  Icon(icon, size: 17, color: _R.bg),
+                  Icon(icon, size: 17, color: Colors.white),
                 ],
               ],
             ),

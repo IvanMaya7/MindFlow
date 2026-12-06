@@ -3,57 +3,51 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/app_theme.dart';
+import '../data/ai_consent_service.dart';
 import '../data/auth_service.dart' show ApiException;
 import '../data/contacts_service.dart';
 import '../data/profile_service.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_controller.dart';
 
-// Paleta de Perfil (tomada del diseño en Figma)
+// Paleta de Perfil (modo claro: Figma; modo oscuro: paleta compartida de la app)
 class _Pf {
   static bool get _dark => ThemeController.instance.isDark;
 
-  static Color get bg =>
-      _dark ? AppColors.darkBg : const Color(0xFFFFF8F1);
-  static Color get ink =>
-      _dark ? AppColors.darkInk : const Color(0xFF1F1B13);
-  static Color get body =>
-      _dark ? AppColors.darkBody : const Color(0xFF424843);
+  static Color get bg => _dark ? AppColors.darkBg : const Color(0xFFFFF8F1);
+  static Color get ink => _dark ? AppColors.darkInk : const Color(0xFF1F1B13);
+  static Color get body => _dark ? AppColors.darkBody : const Color(0xFF424843);
   static Color get forest =>
       _dark ? AppColors.darkForest : const Color(0xFF3E5F4D);
   static Color get chipText =>
-      _dark ? const Color(0xFFC5E8CF) : const Color(0xFF486A57);
+      _dark ? AppColors.darkForest : const Color(0xFF486A57);
   static Color get mintChip =>
-      _dark ? const Color(0xFF2D4A39) : const Color(0xFFC3E8D1);
-  static Color get cream =>
-      _dark ? AppColors.darkSurfaceAlt : const Color(0xFFF6EDDF);
+      _dark ? AppColors.darkMint : const Color(0xFFC3E8D1);
+  static Color get cream => _dark ? AppColors.darkChip : const Color(0xFFF6EDDF);
   static Color get contactBg =>
-      _dark ? const Color(0xFF2A3B32) : const Color(0xFFFCF2E4);
-  static Color get note =>
-      _dark ? const Color(0xFF1F2D25) : const Color(0xFFF0E7D9);
+      _dark ? AppColors.darkChip : const Color(0xFFFCF2E4);
+  static Color get note => _dark ? AppColors.darkTrack : const Color(0xFFF0E7D9);
   static Color get avatar =>
       _dark ? AppColors.darkAvatar : const Color(0xFF4D6453);
   static Color get tagBg =>
-      _dark ? const Color(0xFF3E3626) : const Color(0x66D8C7A6);
+      _dark ? AppColors.darkMint : const Color(0x66D8C7A6);
   static Color get tagText =>
-      _dark ? const Color(0xFFE8D8B5) : const Color(0xFF5A4E34);
-  static Color get sand =>
-      _dark ? const Color(0xFF3D3524) : const Color(0xFFF2E1BE);
+      _dark ? AppColors.darkBody : const Color(0xFF5A4E34);
+  static Color get sand => _dark ? AppColors.darkMint : const Color(0xFFF2E1BE);
   static Color get sandText =>
-      _dark ? const Color(0xFFF0E2C4) : const Color(0xFF231A06);
+      _dark ? AppColors.darkBody : const Color(0xFF231A06);
   static Color get iconBg =>
-      _dark ? const Color(0xFF274332) : const Color(0xFFCFE9D4);
-  static Color get terracotta =>
-      _dark ? AppColors.darkTerracotta : const Color(0xFFC87355);
-  static Color get line =>
-      _dark ? AppColors.darkBorder : const Color(0xFFE4D8C7);
+      _dark ? AppColors.darkMint : const Color(0xFFCFE9D4);
+  static Color get line => _dark ? AppColors.darkBorder : const Color(0xFFE4D8C7);
   static Color get card => _dark ? AppColors.darkCard : Colors.white;
-  static Color get input =>
-      _dark ? AppColors.darkInput : Colors.white;
+
+  // Este no cambia entre modos
+  static const terracotta = Color(0xFFC87355);
 }
 
 const _maxContacts = 5;
 
+// El color es opcional porque los colores del tema ya no son constantes
 TextStyle _hd(double size,
         {FontWeight w = FontWeight.w600, Color? c, double? ls, double? h}) =>
     GoogleFonts.nunitoSans(
@@ -91,7 +85,7 @@ InputDecoration _dec(String label, {String? hint}) {
     labelStyle: _tx(13),
     hintStyle: _tx(13, c: _Pf.body.withValues(alpha: 0.5)),
     filled: true,
-    fillColor: _Pf.input,
+    fillColor: _Pf.card,
     counterText: '',
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
     border: b(_Pf.line),
@@ -241,7 +235,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<ThemeController>();
+    context.watch<ThemeController>(); // se redibuja al cambiar el tema
     final user = context.watch<AuthProvider>().user;
     final name = (_nameOverride ?? user?.displayName ?? '').trim();
     final email = user?.email ?? '';
@@ -274,7 +268,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: 20),
                 _contactsCard(),
                 const SizedBox(height: 20),
-                _appearanceCard(),
+                // Sin const: así se redibujan al cambiar el tema
+                _AiSwitchCard(),
+                const SizedBox(height: 20),
+                _ThemeSwitchCard(),
                 const SizedBox(height: 20),
                 _privacyCard(),
                 const SizedBox(height: 20),
@@ -385,7 +382,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           Row(
             children: [
-              Icon(Icons.shield_outlined, size: 18, color: _Pf.terracotta),
+              const Icon(Icons.shield_outlined, size: 18, color: _Pf.terracotta),
               const SizedBox(width: 8),
               Expanded(
                 child: Text('Red de apoyo & contactos', style: _hd(18, h: 1.45)),
@@ -404,7 +401,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             builder: (context, snap) {
               if (snap.connectionState != ConnectionState.done) {
                 return Padding(
-                  padding: EdgeInsets.symmetric(vertical: 20),
+                  padding: const EdgeInsets.symmetric(vertical: 20),
                   child: Center(
                       child: CircularProgressIndicator(color: _Pf.forest)),
                 );
@@ -586,77 +583,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // ---------------- Apariencia y tema ----------------
-
-  Widget _appearanceCard() {
-    final isDark = context.watch<ThemeController>().isDark;
-    return _Card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                    color: _Pf.iconBg, shape: BoxShape.circle),
-                child: Icon(
-                    isDark ? Icons.dark_mode : Icons.light_mode_outlined,
-                    size: 17,
-                    color: _Pf.forest),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Apariencia y Tema', style: _hd(18, h: 1.45)),
-                    Text('Adapta MindFlow a tu entorno', style: _tx(13)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: _Pf.note,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Row(
-              children: [
-                Icon(isDark ? Icons.nightlight_round : Icons.wb_sunny_outlined,
-                    size: 18, color: _Pf.forest),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Modo Oscuro',
-                          style: _tx(14, w: FontWeight.w600, c: _Pf.ink)),
-                      const SizedBox(height: 2),
-                      Text('Descanso visual y reducción de fatiga ocular',
-                          style: _tx(12, h: 1.4)),
-                    ],
-                  ),
-                ),
-                Switch(
-                  value: isDark,
-                  onChanged: (value) =>
-                      context.read<ThemeController>().setDark(value),
-                  activeThumbColor: _Pf.forest,
-                  activeTrackColor: _Pf.mintChip,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   // ---------------- Privacidad ----------------
 
   Widget _privacyCard() {
@@ -681,8 +607,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Container(
                 width: 36,
                 height: 36,
-                decoration: BoxDecoration(
-                    color: _Pf.iconBg, shape: BoxShape.circle),
+                decoration:
+                    BoxDecoration(color: _Pf.iconBg, shape: BoxShape.circle),
                 child: Icon(Icons.lock_outline, size: 17, color: _Pf.forest),
               ),
               const SizedBox(width: 10),
@@ -718,7 +644,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: EdgeInsets.only(top: 2),
+                  padding: const EdgeInsets.only(top: 2),
                   child: Icon(Icons.shield_outlined, size: 16, color: _Pf.forest),
                 ),
                 const SizedBox(width: 12),
@@ -1041,6 +967,155 @@ class _Card extends StatelessWidget {
         ],
       ),
       child: child,
+    );
+  }
+}
+
+// ---------------- Switch: análisis con IA ----------------
+
+class _AiSwitchCard extends StatefulWidget {
+  const _AiSwitchCard();
+
+  @override
+  State<_AiSwitchCard> createState() => _AiSwitchCardState();
+}
+
+class _AiSwitchCardState extends State<_AiSwitchCard> {
+  final _service = AiConsentService();
+  bool _value = false;
+  bool _loading = true;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final v = await _service.get();
+      if (mounted) setState(() => _value = v);
+    } on ApiException {
+      // Si falla, se queda apagado (lo más privado).
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _toggle(bool v) async {
+    if (_saving) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _value = v;
+      _saving = true;
+    });
+    try {
+      final saved = await _service.set(v);
+      if (mounted) setState(() => _value = saved);
+      messenger.showSnackBar(SnackBar(
+        content: Text(saved
+            ? 'Análisis con IA activado'
+            : 'Análisis con IA desactivado. Tus textos ya no se envían.'),
+      ));
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _value = !v); // vuelve al valor anterior
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _Card(
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(color: _Pf.iconBg, shape: BoxShape.circle),
+            child: Icon(Icons.auto_awesome, size: 17, color: _Pf.forest),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Análisis con IA', style: _hd(16, w: FontWeight.w800)),
+                const SizedBox(height: 2),
+                Text(
+                  'Si lo activas, un servicio de IA lee tus registros de la semana '
+                  'para escribir un resumen. Si lo apagas, no se envía nada y verás '
+                  'una observación sencilla.',
+                  style: _tx(12.5, h: 1.5),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          if (_loading)
+            SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                    strokeWidth: 2, color: _Pf.forest))
+          else
+            Switch(
+              value: _value,
+              activeThumbColor: _Pf.forest,
+              onChanged: _saving ? null : _toggle,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------- Switch: modo oscuro ----------------
+
+class _ThemeSwitchCard extends StatelessWidget {
+  const _ThemeSwitchCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.watch<ThemeController>();
+
+    return _Card(
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(color: _Pf.iconBg, shape: BoxShape.circle),
+            child: Icon(
+              theme.isDark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
+              size: 17,
+              color: _Pf.forest,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Modo oscuro', style: _hd(16, w: FontWeight.w800)),
+                const SizedBox(height: 2),
+                Text(
+                  'Cambia los colores de la app para que sean más suaves de noche.',
+                  style: _tx(12.5, h: 1.5),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Switch(
+            value: theme.isDark,
+            activeThumbColor: _Pf.forest,
+            onChanged: (v) => theme.setDark(v),
+          ),
+        ],
+      ),
     );
   }
 }

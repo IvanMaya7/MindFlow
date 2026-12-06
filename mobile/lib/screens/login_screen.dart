@@ -5,6 +5,7 @@ import '../providers/auth_provider.dart';
 import 'register_screen.dart';
 import 'forgot_password_screen.dart';
 import 'package:flutter/services.dart';
+import '../widgets/google_sign_in_button.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -91,35 +92,6 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 8),
         field,
       ],
-    );
-  }
-
-  Widget _socialButton(Widget icon, String label) {
-    return Expanded(
-      child: Material(
-        color: _fieldFill,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => ScaffoldMessenger.of(context)
-              .showSnackBar(const SnackBar(content: Text('Próximamente'))),
-          child: SizedBox(
-            height: 52,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                icon,
-                const SizedBox(width: 8),
-                Text(label,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w600)),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 
@@ -325,19 +297,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ],
                           ),
                           const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              _socialButton(
-                                const Text('G',
-                                    style: TextStyle(
-                                        fontSize: 20, fontWeight: FontWeight.w800)),
-                                'Google',
-                              ),
-                              const SizedBox(width: 12),
-                              _socialButton(
-                                  const Icon(Icons.apple, size: 22), 'Apple ID'),
-                            ],
-                          ),
+                          const GoogleSignInButton(),
                         ],
                       ),
                     ),

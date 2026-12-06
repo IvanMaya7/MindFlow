@@ -5,7 +5,7 @@ import '../providers/auth_provider.dart';
 import '../core/validators.dart';
 import 'package:flutter/services.dart';
 import '../core/formatters.dart';
-
+import '../widgets/google_sign_in_button.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -252,35 +252,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  Widget _socialButton(Widget icon, String label) {
-    return Expanded(
-      child: Material(
-        color: _fieldFill,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => ScaffoldMessenger.of(context)
-              .showSnackBar(const SnackBar(content: Text('Próximamente'))),
-          child: SizedBox(
-            height: 52,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                icon,
-                const SizedBox(width: 8),
-                Text(label,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w600)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   // ---------------- Paso 1: datos de cuenta ----------------
 
     Widget _stepAccount() {
@@ -394,24 +365,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const Expanded(child: Divider()),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text('o accede rápidamente con',
+                      child: Text('o registrate con',
                           style: theme.textTheme.bodySmall),
                     ),
                     const Expanded(child: Divider()),
                   ],
                 ),
                 const SizedBox(height: 16),
-                Row(
-                  children: [
-                    _socialButton(
-                      const Text('G',
-                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                      'Google',
-                    ),
-                    const SizedBox(width: 12),
-                    _socialButton(const Icon(Icons.apple, size: 22), 'Apple ID'),
-                  ],
-                ),
+                const GoogleSignInButton(),
               ],
             ),
           ),
