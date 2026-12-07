@@ -29,7 +29,9 @@ const passwordRule = z
   .min(8, "La contraseña debe tener al menos 8 caracteres")
   .max(72, "La contraseña no puede tener más de 72 caracteres")
   .regex(/[A-Za-z]/, "La contraseña debe incluir al menos una letra")
-  .regex(/[0-9]/, "La contraseña debe incluir al menos un número");
+  .regex(/[0-9]/, "La contraseña debe incluir al menos un número")
+  .regex(/[^\p{L}\p{N}\s]/u, 'La contraseña debe incluir al menos un carácter especial (por ejemplo ! @ # $ %)'
+  );
 
 const registerSchema = z.object({
   email: emailField,
@@ -78,6 +80,13 @@ const loginSchema = z.object({
 
 const checkEmailSchema = z.object({ email: emailField });
 
+const googleSchema = z.object({
+  idToken: z
+    .string({ required_error: "Falta el token de Google" })
+    .min(20, "Token de Google inválido")
+    .max(4096, "Token de Google inválido"),
+});
+
 const forgotSchema = z.object({ email: emailField });
 
 const resetSchema = z.object({
@@ -119,6 +128,16 @@ const login = async (req, res, next) => {
   }
 };
 
+const google = async (req, res, next) => {
+  try {
+    const data = googleSchema.parse(req.body);
+    const result = await authService.googleLogin(data);
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+};
+
 const me = async (req, res, next) => {
   try {
     const user = await authService.getProfile(req.userId);
@@ -149,6 +168,7 @@ const resetPassword = async (req, res, next) => {
 };
 
 module.exports = {
+  google,
   register,
   login,
   me,

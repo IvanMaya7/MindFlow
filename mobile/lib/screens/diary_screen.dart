@@ -1,33 +1,75 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+import '../core/app_theme.dart';
+import '../providers/theme_controller.dart';
 import '../data/auth_service.dart' show ApiException;
 import '../data/journal_service.dart';
 
 // Paleta del diario (tomada del diseño en Figma)
 class _D {
-  static const bg = Color(0xFFF4EBDD);
-  static const ink = Color(0xFF1F1B13);
-  static const muted = Color(0xFF424843);
-  static const primary = Color(0xFF3E5F4D);
-  static const cream = Color(0xFFFCF2E4);
-  static const cream2 = Color(0xFFF6EDDF);
-  static const dot = Color(0xFFAFC8B4);
-  static const sand = Color(0xFFD8C7A6);
-  static const mint = Color(0xFFC3E8D1);
-  static const mintInk = Color(0xFF486A57);
-  static const neutral = Color(0xFFF0E7D9);
-  static const gray = Color(0xFFC3C8C1);
+  static bool get _dark => ThemeController.instance.isDark;
+
+  static Color get bg =>
+      _dark ? AppColors.darkBg : const Color(0xFFF4EBDD);
+  static Color get ink =>
+      _dark ? AppColors.darkInk : const Color(0xFF1F1B13);
+  static Color get muted =>
+      _dark ? AppColors.darkBody : const Color(0xFF424843);
+  static Color get primary =>
+      _dark ? AppColors.darkForest : const Color(0xFF3E5F4D);
+  static Color get cream =>
+      _dark ? AppColors.darkSurfaceAlt : const Color(0xFFFCF2E4);
+  static Color get cream2 =>
+      _dark ? AppColors.darkCard : const Color(0xFFF6EDDF);
+  static Color get dot =>
+      _dark ? const Color(0xFF6E9E7F) : const Color(0xFFAFC8B4);
+  static Color get sand =>
+      _dark ? const Color(0xFF8A6B3F) : const Color(0xFFD8C7A6);
+  static Color get mint =>
+      _dark ? const Color(0xFF2A4434) : const Color(0xFFC3E8D1);
+  static Color get mintInk =>
+      _dark ? const Color(0xFFBCE7C7) : const Color(0xFF486A57);
+  static Color get neutral =>
+      _dark ? AppColors.darkSurfaceAlt : const Color(0xFFF0E7D9);
+  static Color get gray =>
+      _dark ? const Color(0xFF6F8175) : const Color(0xFFC3C8C1);
+  static Color get iconBg =>
+      _dark ? const Color(0xFF274332) : const Color(0xFFCFE9D4);
+  static Color get card => _dark ? AppColors.darkCard : Colors.white;
+
+  // Colores de los sliders. En oscuro se refuerza el contraste para que el
+  // control se reconozca a simple vista; en claro se mantiene el diseño previo.
+  static Color get sliderActive =>
+      _dark ? const Color(0xFF7ED6A0) : primary;
+  static Color get sliderInactive =>
+      _dark ? const Color(0xFF4B5F53) : cream2;
+  static Color get sliderThumbOn =>
+      _dark ? const Color(0xFFF0FBF3) : primary;
+  static Color get sliderThumbOff =>
+      _dark ? const Color(0xFFA9CDB5) : sand;
+  static Color get sliderOverlay => _dark
+      ? const Color(0xFF7ED6A0).withValues(alpha: 0.22)
+      : primary.withValues(alpha: 0.12);
 }
 
 TextStyle _h(double size,
-        {FontWeight w = FontWeight.w600, Color c = _D.ink, double? ls, double? h}) =>
+        {FontWeight w = FontWeight.w600, Color? c, double? ls, double? h}) =>
     GoogleFonts.nunitoSans(
-        fontSize: size, fontWeight: w, color: c, letterSpacing: ls, height: h);
+        fontSize: size,
+        fontWeight: w,
+        color: c ?? _D.ink,
+        letterSpacing: ls,
+        height: h);
 
 TextStyle _t(double size,
-        {FontWeight w = FontWeight.w400, Color c = _D.muted, double? ls, double? h}) =>
+        {FontWeight w = FontWeight.w400, Color? c, double? ls, double? h}) =>
     GoogleFonts.inter(
-        fontSize: size, fontWeight: w, color: c, letterSpacing: ls, height: h);
+        fontSize: size,
+        fontWeight: w,
+        color: c ?? _D.muted,
+        letterSpacing: ls,
+        height: h);
 
 // ---------------- Opciones (la clave es lo que se guarda en la base) ----------------
 
@@ -92,7 +134,7 @@ const _stepTitles = [
         : ('Calma estable', _D.mint, _D.mintInk);
 
 (String, Color, Color) _energyBadge(int v) => v <= 3
-    ? ('Fatiga baja', _D.sand, _D.muted)
+    ? ('Fatiga alta', _D.sand, _D.muted)
     : v <= 6
         ? ('Energía moderada', _D.neutral, _D.ink)
         : ('Plena vitalidad', _D.mint, _D.mintInk);
@@ -219,6 +261,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<ThemeController>();
     return PopScope(
       canPop: _step == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -262,7 +305,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
       toolbarHeight: 64,
       titleSpacing: 0,
       leading: IconButton(
-        icon: const Icon(Icons.arrow_back, size: 22, color: _D.ink),
+        icon: Icon(Icons.arrow_back, size: 22, color: _D.ink),
         onPressed: _saving
             ? null
             : () {
@@ -307,7 +350,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                       Container(
                         width: 8,
                         height: 8,
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                             color: _D.primary, shape: BoxShape.circle),
                       ),
                       const SizedBox(width: 6),
@@ -359,7 +402,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
           children: [
             Row(
               children: [
-                const Icon(Icons.spa_outlined, size: 15, color: _D.primary),
+                Icon(Icons.spa_outlined, size: 15, color: _D.primary),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text('Tómate una pausa • Hoy, ${_today()}',
@@ -399,7 +442,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
       Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.lock_outline, size: 12, color: _D.muted),
+          Icon(Icons.lock_outline, size: 12, color: _D.muted),
           const SizedBox(width: 6),
           Flexible(
             child: Text('Tu registro es completamente privado y confidencial',
@@ -457,7 +500,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: selected ? Colors.white : _D.cream2,
+                color: selected ? _D.card : _D.cream2,
                 shape: BoxShape.circle,
               ),
               child: Icon(e.icon, size: 19, color: _D.primary),
@@ -482,7 +525,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
             Flexible(
               child: Row(
                 children: [
-                  const Icon(Icons.accessibility_new_outlined, size: 16, color: _D.primary),
+                  Icon(Icons.accessibility_new_outlined, size: 16, color: _D.primary),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text('Sensación en el cuerpo',
@@ -530,7 +573,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 6),
             child: Icon(Icons.tune, size: 18, color: _D.primary),
           ),
@@ -678,7 +721,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                 width: 40,
                 height: 40,
                 decoration:
-                    const BoxDecoration(color: _D.cream, shape: BoxShape.circle),
+                    BoxDecoration(color: _D.cream, shape: BoxShape.circle),
                 child: Icon(icon, size: 18, color: _D.primary),
               ),
               const SizedBox(width: 12),
@@ -724,10 +767,10 @@ class _DiaryScreenState extends State<DiaryScreen> {
           SliderTheme(
             data: SliderTheme.of(context).copyWith(
               trackHeight: 8,
-              activeTrackColor: _D.primary,
-              inactiveTrackColor: _D.cream2,
-              thumbColor: touched ? _D.primary : _D.sand,
-              overlayColor: _D.primary.withValues(alpha: 0.12),
+              activeTrackColor: _D.sliderActive,
+              inactiveTrackColor: _D.sliderInactive,
+              thumbColor: touched ? _D.sliderThumbOn : _D.sliderThumbOff,
+              overlayColor: _D.sliderOverlay,
               trackShape: const RoundedRectSliderTrackShape(),
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
               tickMarkShape: SliderTickMarkShape.noTickMark,
@@ -801,7 +844,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.eco, size: 13, color: _D.primary),
+              Icon(Icons.eco, size: 13, color: _D.primary),
               const SizedBox(width: 6),
               Text('Cierre reflexivo',
                   style: _t(11, w: FontWeight.w500, c: _D.primary, ls: 0.22)),
@@ -811,7 +854,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
       ),
       const SizedBox(height: 12),
       Text('Tu espacio seguro de desahogo',
-          style: _h(26, w: FontWeight.w700, c: const Color(0xFF1A2421), ls: -0.65, h: 1.3)),
+          style: _h(26, w: FontWeight.w700, c: _D.ink, ls: -0.65, h: 1.3)),
       const SizedBox(height: 8),
       Text('¿Qué situaciones o pensamientos acompañaron tu jornada?',
           style: _t(15, h: 1.6)),
@@ -830,16 +873,16 @@ class _DiaryScreenState extends State<DiaryScreen> {
                         width: 32,
                         height: 32,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFCFE9D4).withValues(alpha: 0.4),
+                          color: _D.iconBg.withValues(alpha: 0.4),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.sell_outlined,
+                        child: Icon(Icons.sell_outlined,
                             size: 15, color: _D.primary),
                       ),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text('Factores asociados a tu día',
-                            style: _h(18, c: const Color(0xFF1A2421), h: 1.4)),
+                            style: _h(18, c: _D.ink, h: 1.4)),
                       ),
                     ],
                   ),
@@ -907,7 +950,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: _D.primary, width: 1.5),
+                  borderSide: BorderSide(color: _D.primary, width: 1.5),
                 ),
               ),
             ),
@@ -931,9 +974,9 @@ class _DiaryScreenState extends State<DiaryScreen> {
             Container(
               width: 36,
               height: 36,
-              decoration: const BoxDecoration(
-                  color: Color(0xFFCFE9D4), shape: BoxShape.circle),
-              child: const Icon(Icons.shield_outlined, size: 17, color: _D.primary),
+              decoration:
+                  BoxDecoration(color: _D.iconBg, shape: BoxShape.circle),
+              child: Icon(Icons.shield_outlined, size: 17, color: _D.primary),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -1015,7 +1058,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _D.card,
         borderRadius: BorderRadius.circular(20),
         border: error
             ? Border.all(color: Theme.of(context).colorScheme.error, width: 1.5)
@@ -1045,8 +1088,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
           Container(
             width: 32,
             height: 32,
-            decoration:
-                const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: _D.card, shape: BoxShape.circle),
             child: Icon(icon, size: 16, color: _D.primary),
           ),
           const SizedBox(width: 12),
@@ -1125,7 +1167,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
             height: 54,
             child: Center(
               child: loading
-                  ? const SizedBox(
+                  ? SizedBox(
                       height: 22,
                       width: 22,
                       child: CircularProgressIndicator(strokeWidth: 2.5, color: _D.bg),

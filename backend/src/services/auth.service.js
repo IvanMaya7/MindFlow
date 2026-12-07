@@ -5,6 +5,9 @@ const prisma = require('../lib/prisma');
 const AppError = require('../utils/AppError');
 const { jwtSecret, jwtExpiresIn } = require('../config/config');
 const { sendPasswordResetCode } = require('./mail.service');
+const { OAuth2Client } = require('google-auth-library');
+
+const googleClient = new OAuth2Client();
 
 const SALT_ROUNDS = 12;
 
@@ -148,9 +151,78 @@ const resetPassword = async ({ email, code, newPassword }) => {
   ]);
 };
 
+// Deja el nombre de Google solo con letras y espacios, como pide el registro normal
+const cleanDisplayName = (raw, email) => {
+  const fromGoogle = String(raw || '')
+    .replace(/[^\p{L}\p{M}\s]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60);
+  if (fromGoogle.length >= 2) return fromGoogle;
+
+  const fromEmail = email
+    .split('@')[0]
+    .replace(/[^\p{L}\p{M}]/gu, '')
+    .slice(0, 60);
+  return fromEmail.length >= 2 ? fromEmail : 'Usuario';
+};
+
+// Entrar o crear cuenta con Google. La app manda el idToken que le dio Google
+// y aquí lo verificamos directamente con Google (nunca nos fiamos del correo que diga la app).
+const googleLogin = async ({ idToken }) => {
+  const clientId = process.env.GOOGLE_WEB_CLIENT_ID;
+  if (!clientId) {
+    throw new AppError('El acceso con Google no está disponible por ahora', 503);
+  }
+
+  let payload;
+  try {
+    const ticket = await googleClient.verifyIdToken({ idToken, audience: clientId });
+    payload = ticket.getPayload();
+  } catch (e) {
+    throw new AppError('No se pudo verificar tu cuenta de Google', 401);
+  }
+  if (!payload?.email || !payload.email_verified) {
+    throw new AppError('Tu correo de Google no está verificado', 401);
+  }
+
+  const email = payload.email.toLowerCase().trim();
+  let user = await prisma.user.findUnique({ where: { email } });
+  let isNewUser = false;
+
+  if (!user) {
+    isNewUser = true;
+    // Las cuentas de Google no usan contraseña: guardamos una aleatoria que nadie conoce
+    const passwordHash = await bcrypt.hash(
+      crypto.randomBytes(32).toString('hex'),
+      SALT_ROUNDS
+    );
+    user = await prisma.user.create({
+      data: {
+        email,
+        passwordHash,
+        displayName: cleanDisplayName(payload.name, email),
+        allowAiAnalysis: false,
+      },
+    });
+  }
+
+  // Una cuenta nueva (o una que nunca llegó a guardar su contacto) debe completar
+  // el paso de consentimiento de IA y contacto de confianza antes de usar la app.
+  const contacts = await prisma.emergencyContact.count({ where: { userId: user.id } });
+
+  return {
+    user: sanitizeUser(user),
+    token: signToken(user.id),
+    isNewUser,
+    needsSetup: contacts === 0,
+  };
+};
+
 module.exports = {
   register,
   login,
+  googleLogin,
   getProfile,
   emailExists,
   requestPasswordReset,

@@ -13,6 +13,10 @@ class Resource {
     required this.readMinutes,
     this.imageUrl,
     this.author,
+    this.lastUpdated,
+    this.sourceName,
+    this.sourceUrl,
+    this.sourceLogoUrl,
     this.kind = ResourceKind.article,
     this.tags = const [],
     this.content,
@@ -30,6 +34,19 @@ class Resource {
   final int readMinutes;
   final String? imageUrl;
   final String? author;
+
+  /// Fecha de la última actualización del contenido, si la fuente la expone.
+  final DateTime? lastUpdated;
+
+  /// Nombre de la fuente externa (por ejemplo, MyHealthfinder · ODPHP).
+  final String? sourceName;
+
+  /// Enlace al artículo o a la página de la fuente.
+  final String? sourceUrl;
+
+  /// Logotipo de la fuente externa, cuando está disponible.
+  final String? sourceLogoUrl;
+
   final ResourceKind kind;
   final List<String> tags;
   final String? content;
@@ -66,8 +83,11 @@ class Resource {
   /// Lectura tolerante: acepta varias formas de nombrar los campos para que
   /// cualquier API gratuita se pueda adaptar sin romper la pantalla.
   factory Resource.fromJson(Map<String, dynamic> json) {
-    final rawKind = (json['kind'] ?? json['type'] ?? '').toString().toLowerCase();
-    final tags = (json['tags'] as List?)
+    final rawKind = (json['kind'] ?? json['type'] ?? '')
+        .toString()
+        .toLowerCase();
+    final tags =
+        (json['tags'] as List?)
             ?.map((e) => e.toString().toLowerCase())
             .toList() ??
         const <String>[];
@@ -82,14 +102,21 @@ class Resource {
       readMinutes: _parseMinutes(
         json['readMinutes'] ?? json['durationMinutes'] ?? json['minutes'],
       ),
-      imageUrl: (json['imageUrl'] ?? json['image'] ?? json['thumbnail'])?.toString(),
+      imageUrl: (json['imageUrl'] ?? json['image'] ?? json['thumbnail'])
+          ?.toString(),
       author: (json['author'] ?? json['byline'])?.toString(),
+      lastUpdated: _parseDate(
+        json['lastUpdated'] ?? json['updatedAt'] ?? json['lastUpdate'],
+      ),
+      sourceName: json['sourceName']?.toString(),
+      sourceUrl: (json['sourceUrl'] ?? json['accessibleVersion'])?.toString(),
+      sourceLogoUrl: (json['sourceLogoUrl'] ?? json['logoUrl'])?.toString(),
       kind: _parseKind(rawKind, tags),
       tags: tags,
       content: (json['content'] ?? json['body'] ?? json['html'])?.toString(),
       audioUrl: (json['audioUrl'] ?? json['audio'])?.toString(),
-      imageCaption:
-          (json['imageCaption'] ?? json['category'] ?? json['topic'])?.toString(),
+      imageCaption: (json['imageCaption'] ?? json['category'] ?? json['topic'])
+          ?.toString(),
       featured: json['featured'] == true,
       clinical: json['clinical'] == true || json['reviewed'] == true,
       isPremium: json['isPremium'] == true,
@@ -116,7 +143,9 @@ class Resource {
         return ResourceKind.article;
     }
     if (tags.contains('audio')) return ResourceKind.audio;
-    if (tags.contains('guia') || tags.contains('guía')) return ResourceKind.guide;
+    if (tags.contains('guia') || tags.contains('guía')) {
+      return ResourceKind.guide;
+    }
     return ResourceKind.article;
   }
 
@@ -126,5 +155,26 @@ class Resource {
     final text = value?.toString() ?? '';
     final match = RegExp(r'\d+').firstMatch(text);
     return match == null ? 5 : int.tryParse(match.group(0)!) ?? 5;
+  }
+
+  /// Acepta fechas ISO o marcas de tiempo Unix en segundos o milisegundos.
+  static DateTime? _parseDate(dynamic value) {
+    if (value == null) return null;
+    if (value is DateTime) return value;
+    if (value is num) {
+      final n = value.toInt();
+      return DateTime.fromMillisecondsSinceEpoch(
+        n > 100000000000 ? n : n * 1000,
+      );
+    }
+    final text = value.toString().trim();
+    if (text.isEmpty) return null;
+    final n = int.tryParse(text);
+    if (n != null) {
+      return DateTime.fromMillisecondsSinceEpoch(
+        n > 100000000000 ? n : n * 1000,
+      );
+    }
+    return DateTime.tryParse(text);
   }
 }

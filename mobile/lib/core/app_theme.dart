@@ -8,6 +8,24 @@ class AppColors {
   static const sand = Color(0xFFD8C7A6);
   static const darkBg = Color(0xFF1A2421);
   static const darkCard = Color(0xFF24332D);
+
+  // Variantes para el modo oscuro de las pantallas principales.
+  static const darkSurfaceAlt = Color(0xFF2A3B32);
+  static const darkInput = Color(0xFF1F2D26);
+  static const darkInk = Color(0xFFF3EEE3);
+  static const darkBody = Color(0xFFC9D4CB);
+  static const darkMuted = Color(0xFF98AD9F);
+  static const darkMuted2 = Color(0xFF8FA698);
+  static const darkForest = Color(0xFF4F8F6B);
+  static const darkAccent = Color(0xFF85C79A);
+  static const darkBorder = Color(0xFF33463B);
+  static const darkMint = Color(0xFF24352C);
+  static const darkChip = Color(0xFF202E26);
+  static const darkTrack = Color(0xFF2B3B32);
+  static const darkGreen = Color(0xFF34D399);
+  static const darkAvatar = Color(0xFF5C7F69);
+  static const darkTerracotta = Color(0xFFE08A6D);
+  static const darkSand = Color(0xFFC9A97D);
 }
 
 class AppTheme {

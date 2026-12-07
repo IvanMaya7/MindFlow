@@ -106,6 +106,19 @@ class AuthService {
     );
   }
 
+  /// Entra (o crea la cuenta) con el idToken que dio Google.
+  Future<AuthResult> googleLogin(String idToken) async {
+    final data = await _send(() => http.post(
+          Uri.parse('$_base/google'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'idToken': idToken}),
+        ));
+    return AuthResult(
+      user: AppUser.fromJson(data['user'] as Map<String, dynamic>),
+      token: data['token'] as String,
+    );
+  }
+
   Future<AppUser> me(String token) async {
     final data = await _send(() => http.get(
           Uri.parse('$_base/me'),

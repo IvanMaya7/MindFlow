@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../data/auth_service.dart';
+import '../data/google_auth.dart';
 
 enum AuthStatus { unknown, authenticated, unauthenticated }
 
@@ -36,6 +37,28 @@ class AuthProvider extends ChangeNotifier {
     return _run(() => _service.login(email: email, password: password));
   }
 
+    /// Entrar o crear cuenta con Google. false = canceló o hubo error (ver `error`).
+  Future<bool> signInWithGoogle() async {
+    isLoading = true;
+    error = null;
+    notifyListeners();
+    try {
+      final idToken = await GoogleAuth.getIdToken();
+      if (idToken == null) return false; // cerró la ventana de Google
+      final result = await _service.googleLogin(idToken);
+      await _storage.write(key: _tokenKey, value: result.token);
+      user = result.user;
+      status = AuthStatus.authenticated;
+      return true;
+    } on ApiException catch (e) {
+      error = e.message;
+      return false;
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
   Future<bool> register({
     required String displayName,
     required String email,
@@ -60,9 +83,23 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> logout() async {
     await _storage.delete(key: _tokenKey);
+    await GoogleAuth.signOut(); // para que la próxima vez te deje elegir cuenta
     user = null;
     status = AuthStatus.unauthenticated;
     notifyListeners();
+  }
+
+    /// Vuelve a pedir tus datos al servidor (por ejemplo, tras cambiar tu nombre)
+  /// y avisa a todas las pantallas que muestran al usuario.
+  Future<void> refreshUser() async {
+    final token = await _storage.read(key: _tokenKey);
+    if (token == null) return;
+    try {
+      user = await _service.me(token);
+      notifyListeners();
+    } catch (_) {
+      // Si falla, nos quedamos con los datos que ya teníamos.
+    }
   }
 
   void clearError() {

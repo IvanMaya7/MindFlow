@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
+import '../core/legal_links.dart';
 import '../providers/auth_provider.dart';
 import 'register_screen.dart';
 import 'forgot_password_screen.dart';
 import 'package:flutter/services.dart';
+import '../widgets/google_sign_in_button.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -94,32 +96,21 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _socialButton(Widget icon, String label) {
-    return Expanded(
-      child: Material(
-        color: _fieldFill,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => ScaffoldMessenger.of(context)
-              .showSnackBar(const SnackBar(content: Text('Próximamente'))),
-          child: SizedBox(
-            height: 52,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                icon,
-                const SizedBox(width: 8),
-                Text(label,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w600)),
-              ],
-            ),
-          ),
+  Widget _legalLink(String label, Uri uri) {
+    final theme = Theme.of(context);
+    return TextButton(
+      onPressed: () => LegalLinks.open(context, uri),
+      style: TextButton.styleFrom(
+        foregroundColor: theme.colorScheme.primary,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textStyle: theme.textTheme.bodySmall?.copyWith(
+          decoration: TextDecoration.underline,
+          fontWeight: FontWeight.w600,
         ),
       ),
+      child: Text(label),
     );
   }
 
@@ -325,19 +316,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ],
                           ),
                           const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              _socialButton(
-                                const Text('G',
-                                    style: TextStyle(
-                                        fontSize: 20, fontWeight: FontWeight.w800)),
-                                'Google',
-                              ),
-                              const SizedBox(width: 12),
-                              _socialButton(
-                                  const Icon(Icons.apple, size: 22), 'Apple ID'),
-                            ],
-                          ),
+                          const GoogleSignInButton(),
                         ],
                       ),
                     ),
@@ -367,6 +346,16 @@ class _LoginScreenState extends State<LoginScreen> {
                               Icon(Icons.arrow_forward, size: 20),
                             ],
                           ),
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _legalLink(LegalLinks.termsLabel, LegalLinks.terms),
+                      Text('·', style: theme.textTheme.bodySmall),
+                      _legalLink(LegalLinks.privacyLabel, LegalLinks.privacy),
+                    ],
                   ),
                 ],
               ),

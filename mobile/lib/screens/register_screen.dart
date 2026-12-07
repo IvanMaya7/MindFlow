@@ -1,11 +1,13 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
+import '../core/legal_links.dart';
 import '../providers/auth_provider.dart';
 import '../core/validators.dart';
 import 'package:flutter/services.dart';
 import '../core/formatters.dart';
-
+import '../widgets/google_sign_in_button.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -37,8 +39,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
   static const _relations = ['Familiar', 'Pareja', 'Terapeuta', 'Amigo íntimo'];
   static const _sosColor = Color(0xFFC4694D);
 
+  late final TapGestureRecognizer _termsTap;
+  late final TapGestureRecognizer _privacyTap;
+
+  @override
+  void initState() {
+    super.initState();
+    _termsTap = TapGestureRecognizer()
+      ..onTap = () => LegalLinks.open(context, LegalLinks.terms);
+    _privacyTap = TapGestureRecognizer()
+      ..onTap = () => LegalLinks.open(context, LegalLinks.privacy);
+  }
+
   @override
   void dispose() {
+    _termsTap.dispose();
+    _privacyTap.dispose();
     _nameCtrl.dispose();
     _emailCtrl.dispose();
     _passCtrl.dispose();
@@ -82,6 +98,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _submit() async {
+    // Sin aceptar los términos y la privacidad no se crea ninguna cuenta.
+    if (!_acceptedTerms) return;
     final formOk = _contactFormKey.currentState!.validate();
     final relationOk = _relation != null;
     setState(() => _relationError = !relationOk);
@@ -252,35 +270,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  Widget _socialButton(Widget icon, String label) {
-    return Expanded(
-      child: Material(
-        color: _fieldFill,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => ScaffoldMessenger.of(context)
-              .showSnackBar(const SnackBar(content: Text('Próximamente'))),
-          child: SizedBox(
-            height: 52,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                icon,
-                const SizedBox(width: 8),
-                Text(label,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w600)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   // ---------------- Paso 1: datos de cuenta ----------------
 
     Widget _stepAccount() {
@@ -394,24 +383,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const Expanded(child: Divider()),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text('o accede rápidamente con',
+                      child: Text('o registrate con',
                           style: theme.textTheme.bodySmall),
                     ),
                     const Expanded(child: Divider()),
                   ],
                 ),
                 const SizedBox(height: 16),
-                Row(
-                  children: [
-                    _socialButton(
-                      const Text('G',
-                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                      'Google',
-                    ),
-                    const SizedBox(width: 12),
-                    _socialButton(const Icon(Icons.apple, size: 22), 'Apple ID'),
-                  ],
-                ),
+                const GoogleSignInButton(),
               ],
             ),
           ),
@@ -631,15 +610,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     children: [
                       const TextSpan(text: 'Acepto los '),
                       TextSpan(
-                        text: 'Términos de Convivencia Respetuosa',
+                        text: LegalLinks.termsLabel,
                         style: TextStyle(
                           color: primary,
                           decoration: TextDecoration.underline,
                           fontWeight: FontWeight.w600,
                         ),
+                        recognizer: _termsTap,
                       ),
-                      const TextSpan(
-                          text: ' y el protocolo de custodia confidencial de datos somáticos.'),
+                      const TextSpan(text: ' y la '),
+                      TextSpan(
+                        text: LegalLinks.privacyLabel,
+                        style: TextStyle(
+                          color: primary,
+                          decoration: TextDecoration.underline,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        recognizer: _privacyTap,
+                      ),
+                      const TextSpan(text: '.'),
                     ],
                   ),
                 ),
